@@ -100,7 +100,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     def common(p):
-        p.add_argument("prompt", help="完整提示词（记得带风格锚前缀）")
+        p.add_argument("prompt", help="完整提示词（记得带约束锚；基准参考图另挂）")
         p.add_argument("-o", "--out", default="assets/03-候选",
                        help="输出目录（默认上色候选目录；线稿阶段传 -o assets/02-线稿）")
         p.add_argument("-n", type=int, default=1, help="张数 1-10")

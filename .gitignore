@@ -1,0 +1,13 @@
+# 解包素材（大体量、第三方版权、派生自 APK，不进版本库）
+assets/魔法觉醒-解包素材/
+assets/switchcraft-解包素材/
+assets/重返未来1999-解包素材/
+
+# APK / 安装包（大体量二进制）
+*.apk
+*.npk
+*.xapk
+
+# 系统/工具产物
+Thumbs.db
+.DS_Store

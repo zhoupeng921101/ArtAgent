@@ -1,8 +1,23 @@
 # 提示词模板库
 
 所有模板中 `[...]` 为待填空。提示词用英文写（生图模型对英文最稳），图内文字可用中文。
-每条生成提示词 = **风格锚前缀 + 模板正文**，风格锚一次都不能省——模型没有跨请求记忆，漏一次就漂一次。
-**唯一例外：T1 线稿只取风格锚中的线条特征描述**（不带色板/光照/气质字段，否则会污染黑白线稿）。
+
+每次生成 = **基准参考图（必挂）+ 文本约束锚 + 模板正文**，三层分工：
+**参考图管"像什么"**（色彩/材质/笔触/渲染质感——gpt-image-2 的参考图风格迁移远比文字描述准），
+**文本管"不许什么"与几何**（NOT 禁止项、对称、留白、尺寸——参考图表达不了禁止和精确几何），
+**模板正文管"画什么"**。模型没有跨请求记忆，图和文每次都不能省，漏一次就漂一次。
+
+- 参考图取自圣经**基准图集**（自产定稿件，1–3 张同套系——杂糅参考会互相污染风格）；
+  基准图集建立前的立法期，用 `00-参考图/` 根目录的画风参考起步，每定稿一件替换一张（自举）。
+  参考图的来源选择与相关风险由用户自行把握，不属于评审与门禁的检查范围。
+- 模板中 `[约束锚]`：从风格锚文件取工艺关键词 + NOT 列表。挂了参考图后
+  色板 hex 等描述字段可精简，**NOT 列表永不省略**；背景/构图要求以模板文本为准，与参考图
+  冲突时文本优先（白底模板挂深底参考图时，重申 pure white background）。
+
+**例外两条**：①线稿模板（T1/T1b）只取约束锚中的线条特征描述（不带色板/光照/气质字段，
+否则会污染黑白线稿），参考图只挂已定稿的线稿类资产——立法期首张线稿无定稿件可挂，
+允许纯文本出图（"必挂"规则的自举豁免）；②T8 迭代修复以当前定稿原图充当基准参考图，
+约束锚由 preserve list 替代。
 
 ## T0 · 风格锚提取（执行代理自己看图完成，不用生图模型）
 
@@ -21,11 +36,13 @@ NOT photorealistic, NOT 3D render, NOT neon, NOT anime, no lens effects.
 
 要点：只描述风格不描述主体；80–120 词；**禁止项（NOT 列表）必须写**；
 色板 hex 从参考图实际取色。风格锚文件里同时记录：参考图路径、提取日期、已定稿基准图列表。
+风格锚双职能：①立法素材（扩充为圣经条款与 gate_check 验收参数）②生成约束锚的取词来源——
+生成时的风格主控是基准参考图，文本锚不再独自扛风格一致性。
 
 ## T1 · 干净线稿
 
 ```
-[风格锚中仅线条部分]
+[约束锚中仅线条部分]
 Clean black and white line art of [主体], outline only.
 Uniform bold line weight, smooth confident strokes, all shapes fully
 CLOSED (no gaps in outlines), no shading, no hatching, no gradients,
@@ -35,24 +52,55 @@ no gray fills, no solid black areas. Pure white background, high contrast.
 要点：闭合线条是重点（开放线条会让上色阶段区域判断混乱）；**构图尽量在线稿阶段定稿**，
 这是两段式流程的最大价值——线稿阶段人工改动成本最低。
 
-## T2 · 线稿上色（edits：第一张传线稿，可再传一张已定稿成品做风格参考）
+## T1b · UI 生产线稿（整屏 / 复杂界面参考图）
 
 ```
-[风格锚前缀]
+[约束锚中仅线条部分]
+Production-ready black and white UI line art of [整屏界面/复杂 UI 参考图],
+preserving the original layout, proportions, perspective, hierarchy, and all
+major component relationships.
+
+Use 2-3 controlled line weights: bold outer silhouettes, medium component
+construction lines, and fine material/detail lines. Keep UI production details:
+button thickness, bevel steps, panel border layers, gemstone facets, metal rim
+cuts, crystal planes, architectural perspective lines, platform seams, card
+ornaments, and icon silhouettes.
+
+Text and numbers: do NOT recreate letters, Chinese characters, or digits.
+Replace text areas with blank label zones or simple short guide lines while
+preserving the original label containers.
+
+Mostly outline-only on a pure white background. Allow very light gray helper
+planes only where needed to clarify depth or overlapping UI layers. No color,
+no painterly shading, no gradients, no glow, no heavy hatching, no solid black
+fills, no watermark, no extra elements.
+```
+
+要点：T1b 只用于**整屏 UI、复杂界面截图、建筑背景、含大量 chrome/宝石/按钮层级的参考图**。
+它的目标不是做填色稿，而是保留 UI 生产信息：层级、厚度、材质切面、前后遮挡和透视。
+单个卡牌/图标/按钮/面板仍默认用 T1，避免线太碎导致上色区域判断混乱、清线成本上升。
+
+## T2 · 线稿上色（edits：第一张传线稿，第二/三张传基准图集定稿件——**参考图上色是主通道**）
+
+```
+[约束锚]
 Colorize this line art. PRESERVE the exact linework: do not redraw, move,
 thicken, or erase any lines. Keep the original composition, proportions
-and all details unchanged. Flat cel-shaded coloring using ONLY this palette:
-[色板 hex 列表]. Soft ambient light, minimal shading,
-no new elements, no background change.
+and all details unchanged. Color it in the same style, palette and material
+rendering as the reference image(s). Flat cel-shaded coloring, soft ambient
+light, minimal shading, no new elements, no background change.
 ```
 
-注意：gpt-image 系是"重绘式"编辑，线条必然轻微漂移；约束句能显著缓解但不能根除。
-同时传成品参考图时加一句：`Color it in the same style and palette as the second image.`
+- 需要锁死具体颜色时补：`using ONLY this palette: [色板 hex 列表]`
+  （hex 仍是 A 关 ΔE00 的验收参数，参考图上色只是让生成端更容易过关，验收口径不变）。
+- 立法期还没有定稿件时：参考槽改挂 `00-参考图/` 根目录的画风参考做风格方向，
+  同时用纯文本锁死色板：`Flat cel-shaded coloring using ONLY this palette: [色板 hex 列表]`。
+- 注意：gpt-image 系是"重绘式"编辑，线条必然轻微漂移；约束句能显著缓解但不能根除。
 
 ## T3 · 单个图标 / UI 元件（白底出图，之后 remove_bg.py 抠透明）
 
 ```
-[风格锚前缀]
+[约束锚]
 Game UI icon asset: a single [法术书/金币袋/生命药水...], one object only.
 Perfectly centered, fills about 80% of the canvas, equal padding on all sides.
 Clean vector-like shapes, strong silhouette, reads clearly at 64px.
@@ -66,7 +114,7 @@ no reflection, no ground plane, no text, no border, no extra elements.
 ## T4 · 按钮（含文字）
 
 ```
-[风格锚前缀]
+[约束锚]
 Mobile game UI button asset: a rounded rectangle button labeled "[开始]"
 in bold game font, text perfectly centered and legible, ensure the text
 appears exactly once and is spelled correctly.
@@ -81,7 +129,7 @@ No drop shadow outside the button shape, no extra decorations.
 ## T5 · 九宫格面板 / 边框
 
 ```
-[风格锚前缀]
+[约束锚]
 Game UI panel frame asset: an ornate decorative rectangular frame,
 [雕花金属/藤蔓木质...] corners and edges, the center area completely EMPTY
 (plain flat fill) for nine-slice scaling. Symmetrical left-right AND
@@ -94,7 +142,7 @@ on a solid pure white background, no drop shadow, no text.
 ## T6 · 塔罗牌面
 
 ```
-[风格锚前缀]
+[约束锚]
 Tarot card illustration, portrait orientation 2:3. Ornate [Art Nouveau
 gold-leaf...] border frame with intricate corners, PERFECTLY SYMMETRICAL
 left and right. Inside the frame: [该卡主体与象征物，见下方牌义提示].
@@ -107,15 +155,17 @@ Keep all important details away from the outer 5% of the edges.
 
 - 尺寸 1024×1536（2:3，接近塔罗 70×120mm）。
 - **牌名区留白不渲染文字**，后期用真实字体统一排版——这是整套牌字体一致的唯一可靠办法。
-- 牌义符号学：模型对韦特（RWS）体系先验很强，提示词写全公认符号
-  （愚者=悬崖边回望的旅人+小狗+行囊；塔=雷击高塔+坠落人影+皇冠...）。
+- 牌义符号学：模型对韦特（RWS）体系先验很强，提示词写全公认符号——符号清单查
+  docs/视觉元素库.md §2（22 张速查表）；敏感牌（死神/恶魔/高塔/恋人/教皇/审判等）
+  一律按其 §8 软化改绘方案写提示词（如高塔=雷击塔+被击飞的王冠+星火，**不画坠落人物**）；
+  英文词汇参照其 §10 词汇表。
 - 进阶（边框像素级一致）：先定稿一张"空框模板"（中心纯色留空），
   之后每张卡用 edits 把画芯合成进模板，而不是每次重画边框。
 
 ## T7 · 卡背
 
 ```
-[风格锚前缀]
+[约束锚]
 Tarot card back design, portrait 2:3. Perfectly symmetrical ornamental
 pattern, mirrored left-right AND rotationally symmetric (looks identical
 upside down). [星空曼陀罗/金线几何...]. No text, no letters, no figures
@@ -144,10 +194,11 @@ all other elements, background. Do not add or remove anything.
 | 症状 | 补救 |
 |---|---|
 | 假透明（画了棋盘格/无 alpha） | gpt-image-2 根本不支持透明。出纯白底 + `remove_bg.py`；发光/半透明边缘用双底渲染法：白底黑底各出一张 → `python scripts/dual_bg_alpha.py 白底.png 黑底.png -o 透明.png` |
-| 风格漂移（第 20 张和第 1 张不像一套） | 检查是否漏贴风格锚；edits 挂 1–2 张定稿参考图；重述 preserve list |
+| 风格漂移（第 20 张和第 1 张不像一套） | 检查是否漏挂基准参考图、漏贴约束锚；参考图换成同套系定稿件（勿杂糅）；重述 preserve list |
 | 画面越来越黄/暖（"尿黄滤镜"） | 提示词加 `neutral white balance, no warm filter, no sepia tint`；避免 cinematic/golden hour 字眼；**开新会话**重传原图（同会话连续生成会累积暖化） |
 | 多轮编辑后变糙（复印件效应） | 永远从原始定稿出发，不做输出→输入链式编辑 |
 | 图内文字乱码 | 引号+全大写；逐字母拼写；或不渲染文字改后期排版 |
 | 改 A 动了 B | T8 模板 + 显式 preserve list |
 | 凭空多出杂物 | 结尾挂约束串 `no extra elements, no text, no watermark, no border` |
 | 线稿有灰调/大黑块 | 提示词强调 `no shading, no gray fills, no solid black areas` |
+| 整屏 UI 线稿太干净、像填色稿 | 不要套 T1，改用 T1b；保留 2-3 档线宽、按钮厚度、边框层级、宝石折面、材质切面和建筑透视线 |
