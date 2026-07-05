@@ -1,0 +1,20 @@
+{
+  "palette": [
+    "#2B2650",
+    "#232136",
+    "#2A2841",
+    "#F2E9CF",
+    "#DDC8A5",
+    "#4A3B28",
+    "#C9A050",
+    "#ECB450",
+    "#D8CFC0",
+    "#9B6FC9",
+    "#B5342A"
+  ],
+  "forbidden": ["#39FF14", "#FF00FF", "#00FFF7"],
+  "deltaE_max": 8,
+  "gray_contrast_min": 30,
+  "sym_max": 12,
+  "margin_pct": 8
+}
