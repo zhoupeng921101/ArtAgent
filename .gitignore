@@ -11,3 +11,10 @@ assets/重返未来1999-解包素材/
 # 系统/工具产物
 Thumbs.db
 .DS_Store
+
+# Additional raw reference libraries and archives
+assets/时光公主/
+*.rar
+
+# Browser-based brainstorming output
+.superpowers/brainstorm/
