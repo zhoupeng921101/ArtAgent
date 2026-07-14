@@ -5,7 +5,9 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest.mock import patch
 
+from scripts import repo_check as repo_check_module
 from scripts.repo_check import check_repository
 
 
@@ -80,34 +82,60 @@ def make_png(width: int, height: int) -> bytes:
     )
 
 
-def write_reference_manifest(root: Path) -> Path:
-    filenames = (
-        "150350.png",
-        "150352.png",
-        "150407.png",
-        "150413.png",
-        "150427.png",
-        "150429.png",
-        "150483.png",
+TEST_REFERENCE_FILES = (
+    "150350.png",
+    "150352.png",
+    "150407.png",
+    "150413.png",
+    "150427.png",
+    "150429.png",
+    "150483.png",
+)
+TEST_IMAGE_BYTES = make_png(2, 3)
+TEST_IMAGE_SHA256 = hashlib.sha256(TEST_IMAGE_BYTES).hexdigest()
+TEST_CANONICAL_REFERENCE_SPECS = tuple(
+    (
+        f"TP-UI-{number:02d}",
+        f"assets/时光公主/{filename}",
+        TEST_IMAGE_SHA256,
+        2,
+        3,
     )
+    for number, filename in enumerate(TEST_REFERENCE_FILES, start=1)
+)
+TEST_EXPECTED_REFERENCES = tuple(spec[:2] for spec in TEST_CANONICAL_REFERENCE_SPECS)
+
+
+def check_test_repository(root: Path) -> list[str]:
+    with (
+        patch.object(repo_check_module, "EXPECTED_REFERENCES", TEST_EXPECTED_REFERENCES),
+        patch.object(
+            repo_check_module,
+            "CANONICAL_REFERENCE_SPECS",
+            TEST_CANONICAL_REFERENCE_SPECS,
+        ),
+    ):
+        return check_repository(root)
+
+
+def write_reference_manifest(root: Path) -> Path:
     references = []
-    for number, filename in enumerate(filenames, start=1):
+    for number, filename in enumerate(TEST_REFERENCE_FILES, start=1):
         image_rel = f"assets/时光公主/{filename}"
         image_path = root / image_rel
         image_path.parent.mkdir(parents=True, exist_ok=True)
-        image_bytes = make_png(2, 3)
-        image_path.write_bytes(image_bytes)
+        image_path.write_bytes(TEST_IMAGE_BYTES)
         references.append({
             "id": f"TP-UI-{number:02d}",
             "path": image_rel,
-            "sha256": hashlib.sha256(image_bytes).hexdigest(),
+            "sha256": TEST_IMAGE_SHA256,
             "width": 2,
             "height": 3,
             "source": "用户提供的本地《时光公主》截图；原始 URL 未登记。",
             "approved_by": "用户",
             "approved_on": "2026-07-15",
-            "approved_use": "仅限内部 UI 工艺审查。",
-            "forbidden_use": "不得再分发或作为生成输入。",
+            "approved_use": ["仅限内部 UI 工艺审查。"],
+            "forbidden_use": ["不得再分发或作为生成输入。"],
             "rights_status": "第三方版权素材；仅限内部美术研究与审查；未取得再分发或作为生成输入的授权。",
             "generation_input_status": "raw-fullscreen-forbidden",
         })
@@ -127,14 +155,14 @@ class RepoCheckTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             make_clean_repo(root)
-            self.assertEqual([], check_repository(root))
+            self.assertEqual([], check_test_repository(root))
 
     def test_broken_local_link_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             make_clean_repo(root)
             (root / "README.md").write_text("[missing](docs/missing.md)\n", encoding="utf-8")
-            errors = check_repository(root)
+            errors = check_test_repository(root)
             self.assertTrue(any("broken local link" in e for e in errors))
 
     def test_legacy_product_term_is_reported(self):
@@ -142,7 +170,7 @@ class RepoCheckTests(unittest.TestCase):
             root = Path(tmp)
             make_clean_repo(root)
             (root / "AGENTS.md").write_text("寻找碎片\n", encoding="utf-8")
-            errors = check_repository(root)
+            errors = check_test_repository(root)
             self.assertTrue(any("legacy term" in e for e in errors))
 
     def test_home_cta_phrase_is_not_reported_as_legacy(self):
@@ -150,7 +178,7 @@ class RepoCheckTests(unittest.TestCase):
             root = Path(tmp)
             make_clean_repo(root)
             (root / "AGENTS.md").write_text("寻找碎片 PLAY\n", encoding="utf-8")
-            self.assertEqual([], check_repository(root))
+            self.assertEqual([], check_test_repository(root))
 
     def test_calibrated_fields_are_rejected_in_draft(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -163,14 +191,14 @@ class RepoCheckTests(unittest.TestCase):
                 "density_anchor_status": "uncalibrated",
                 "density_anchor": {"card": {"mean": 10, "tol_pct": 20}},
             }), encoding="utf-8")
-            errors = check_repository(root)
+            errors = check_test_repository(root)
             self.assertTrue(any("calibrated field" in e for e in errors))
 
     def test_clean_reference_manifest_passes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             make_clean_repo(root)
-            self.assertEqual([], check_repository(root))
+            self.assertEqual([], check_test_repository(root))
 
     def test_reference_manifest_missing_required_identity_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -180,7 +208,7 @@ class RepoCheckTests(unittest.TestCase):
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             manifest["references"].pop()
             manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
-            errors = check_repository(root)
+            errors = check_test_repository(root)
             self.assertTrue(any("reference identity/path mismatch" in e for e in errors))
 
     def test_reference_manifest_wrong_path_is_reported(self):
@@ -194,8 +222,24 @@ class RepoCheckTests(unittest.TestCase):
             (root / wrong_rel).write_bytes(original_path.read_bytes())
             manifest["references"][0]["path"] = wrong_rel
             manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
-            errors = check_repository(root)
+            errors = check_test_repository(root)
             self.assertTrue(any("reference identity/path mismatch" in e for e in errors))
+
+    def test_unhashable_reference_id_is_reported_without_crashing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            manifest_path = root / "assets/01-风格锚/参考图清单.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["references"][0]["id"] = []
+            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+
+            try:
+                errors = check_test_repository(root)
+            except TypeError as exc:
+                self.fail(f"repository checker crashed on invalid reference ID: {exc}")
+
+            self.assertTrue(any("invalid reference ID" in e for e in errors))
 
     def test_reference_hash_mismatch_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -205,7 +249,7 @@ class RepoCheckTests(unittest.TestCase):
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             manifest["references"][0]["sha256"] = "0" * 64
             manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
-            errors = check_repository(root)
+            errors = check_test_repository(root)
             self.assertTrue(any("reference hash mismatch" in e for e in errors))
 
     def test_reference_missing_rights_status_is_reported(self):
@@ -216,7 +260,7 @@ class RepoCheckTests(unittest.TestCase):
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             del manifest["references"][0]["rights_status"]
             manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
-            errors = check_repository(root)
+            errors = check_test_repository(root)
             self.assertTrue(any("missing reference field: rights_status" in e for e in errors))
 
     def test_raw_fullscreen_marked_for_generation_is_reported(self):
@@ -227,8 +271,72 @@ class RepoCheckTests(unittest.TestCase):
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             manifest["references"][0]["generation_input_status"] = "approved"
             manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
-            errors = check_repository(root)
-            self.assertTrue(any("invalid generation input status" in e for e in errors))
+            errors = check_test_repository(root)
+            self.assertTrue(any("fixed reference metadata mismatch: generation_input_status" in e for e in errors))
+
+    def test_synced_file_and_manifest_fingerprint_deviation_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            manifest_path = root / "assets/01-风格锚/参考图清单.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            replacement = make_png(4, 5)
+            image_path = root / manifest["references"][0]["path"]
+            image_path.write_bytes(replacement)
+            manifest["references"][0].update({
+                "sha256": hashlib.sha256(replacement).hexdigest(),
+                "width": 4,
+                "height": 5,
+            })
+            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+
+            errors = check_test_repository(root)
+
+            self.assertTrue(any("manifest SHA-256 differs from canonical" in e for e in errors))
+            self.assertTrue(any("manifest dimensions differ from canonical" in e for e in errors))
+
+    def test_fixed_reference_metadata_must_match_canonical_values(self):
+        cases = (
+            ("source", None),
+            ("approved_by", ""),
+            ("approved_on", "2026-07-14"),
+            ("rights_status", None),
+            ("generation_input_status", "approved"),
+        )
+        for field, value in cases:
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                manifest_path = root / "assets/01-风格锚/参考图清单.json"
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                manifest["references"][0][field] = value
+                manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+
+                errors = check_test_repository(root)
+
+                self.assertTrue(any(f"fixed reference metadata mismatch: {field}" in e for e in errors))
+
+    def test_reference_usage_lists_must_be_non_empty_strings(self):
+        cases = (
+            ("approved_use", []),
+            ("forbidden_use", []),
+            ("approved_use", "legacy scalar"),
+            ("forbidden_use", "legacy scalar"),
+            ("approved_use", [""]),
+            ("forbidden_use", [None]),
+        )
+        for field, value in cases:
+            with self.subTest(field=field, value=value), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                manifest_path = root / "assets/01-风格锚/参考图清单.json"
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                manifest["references"][0][field] = value
+                manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+
+                errors = check_test_repository(root)
+
+                self.assertTrue(any(f"invalid reference usage list: {field}" in e for e in errors))
 
 
 if __name__ == "__main__":

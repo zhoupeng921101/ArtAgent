@@ -48,7 +48,6 @@ CALIBRATED_FIELDS = (
 )
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 SHA256_RE = re.compile(r"[0-9a-fA-F]{64}")
-DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 REFERENCE_MANIFEST = "assets/01-风格锚/参考图清单.json"
 REFERENCE_FIELDS = (
     "id",
@@ -64,15 +63,65 @@ REFERENCE_FIELDS = (
     "rights_status",
     "generation_input_status",
 )
-EXPECTED_REFERENCES = (
-    ("TP-UI-01", "assets/时光公主/150350.png"),
-    ("TP-UI-02", "assets/时光公主/150352.png"),
-    ("TP-UI-03", "assets/时光公主/150407.png"),
-    ("TP-UI-04", "assets/时光公主/150413.png"),
-    ("TP-UI-05", "assets/时光公主/150427.png"),
-    ("TP-UI-06", "assets/时光公主/150429.png"),
-    ("TP-UI-07", "assets/时光公主/150483.png"),
+CANONICAL_REFERENCE_SPECS = (
+    (
+        "TP-UI-01",
+        "assets/时光公主/150350.png",
+        "d5b619a5e97f51c6d58445c29b5c154b1980a0d11a350ff505cdc8b6d24a93b2",
+        1080,
+        2160,
+    ),
+    (
+        "TP-UI-02",
+        "assets/时光公主/150352.png",
+        "cc448469482b598881099c6fc949887777dab7b3460634b28e3c9bb1acdc7bd2",
+        1080,
+        2160,
+    ),
+    (
+        "TP-UI-03",
+        "assets/时光公主/150407.png",
+        "f2da6ebc59fd21f5f11b2ed0b3e5dc6a5f3e8a0f5eaee695806e08af858e793f",
+        1080,
+        2160,
+    ),
+    (
+        "TP-UI-04",
+        "assets/时光公主/150413.png",
+        "400ff04211468a2df1100a0d600878464b3e7dbd2d303dd2af338c25f445c83c",
+        1080,
+        2160,
+    ),
+    (
+        "TP-UI-05",
+        "assets/时光公主/150427.png",
+        "72b0d2ad5fd57663cb0370d23a82b7fdc005e50b6aab4ff9fa0674fe35f96d5c",
+        1080,
+        2160,
+    ),
+    (
+        "TP-UI-06",
+        "assets/时光公主/150429.png",
+        "e5cfe60cae59d5c4ca4cfb4f2f14af0e1d938b770425b6b7b694a17a8856c8d1",
+        1080,
+        2160,
+    ),
+    (
+        "TP-UI-07",
+        "assets/时光公主/150483.png",
+        "05d5d21f8d510953824191c596f69f7551a343f3b7b68590d109970a14bf05c5",
+        1080,
+        2160,
+    ),
 )
+EXPECTED_REFERENCES = tuple(spec[:2] for spec in CANONICAL_REFERENCE_SPECS)
+FIXED_REFERENCE_METADATA = {
+    "source": "用户提供的本地《时光公主》截图；原始 URL 未登记。",
+    "approved_by": "用户",
+    "approved_on": "2026-07-15",
+    "rights_status": "第三方版权素材；仅限内部美术研究与审查；未取得再分发或作为生成输入的授权。",
+    "generation_input_status": "raw-fullscreen-forbidden",
+}
 
 
 def active_markdown(root: Path):
@@ -117,6 +166,7 @@ def check_reference_manifest(root: Path, errors: list[str]) -> None:
     if actual_identities != EXPECTED_REFERENCES:
         errors.append("reference identity/path mismatch: expected TP-UI-01 through TP-UI-07 in canonical order")
 
+    canonical_by_id = {spec[0]: spec for spec in CANONICAL_REFERENCE_SPECS}
     seen_ids: set[str] = set()
     seen_paths: set[str] = set()
     for index, reference in enumerate(manifest["references"]):
@@ -153,11 +203,29 @@ def check_reference_manifest(root: Path, errors: list[str]) -> None:
         height = reference["height"]
         if type(width) is not int or width <= 0 or type(height) is not int or height <= 0:
             errors.append(f"invalid reference dimensions: {label}")
-        approved_on = reference["approved_on"]
-        if not isinstance(approved_on, str) or DATE_RE.fullmatch(approved_on) is None:
-            errors.append(f"invalid reference approval date: {label}")
-        if reference["generation_input_status"] != "raw-fullscreen-forbidden":
-            errors.append(f"invalid generation input status: {label}")
+
+        canonical = canonical_by_id.get(reference_id) if isinstance(reference_id, str) else None
+        if canonical is not None:
+            _, _, canonical_sha256, canonical_width, canonical_height = canonical
+            if sha256 != canonical_sha256:
+                errors.append(f"reference manifest SHA-256 differs from canonical: {label}")
+            if (width, height) != (canonical_width, canonical_height):
+                errors.append(
+                    f"reference manifest dimensions differ from canonical: {label} "
+                    f"expected {canonical_width}x{canonical_height}, got {width}x{height}"
+                )
+
+        for field, expected in FIXED_REFERENCE_METADATA.items():
+            if reference[field] != expected:
+                errors.append(f"fixed reference metadata mismatch: {field} ({label})")
+        for field in ("approved_use", "forbidden_use"):
+            values = reference[field]
+            if (
+                not isinstance(values, list)
+                or not values
+                or any(not isinstance(value, str) or not value.strip() for value in values)
+            ):
+                errors.append(f"invalid reference usage list: {field} ({label})")
 
         image_path = root / reference_path
         if not image_path.is_file():
