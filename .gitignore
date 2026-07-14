@@ -18,3 +18,7 @@ assets/时光公主/
 
 # Browser-based brainstorming output
 .superpowers/brainstorm/
+
+# Python test/runtime cache
+__pycache__/
+*.pyc
