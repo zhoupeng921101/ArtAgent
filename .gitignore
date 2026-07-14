@@ -22,3 +22,7 @@ assets/时光公主/
 # Python test/runtime cache
 __pycache__/
 *.pyc
+
+# Isolated implementation worktrees and SDD scratch ledger
+.worktrees/
+.superpowers/sdd/
