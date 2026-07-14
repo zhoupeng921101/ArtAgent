@@ -87,8 +87,9 @@ fills, no watermark, no extra elements.
 Colorize this line art. PRESERVE the exact linework: do not redraw, move,
 thicken, or erase any lines. Keep the original composition, proportions
 and all details unchanged. Color it in the same style, palette and material
-rendering as the reference image(s). Flat cel-shaded coloring, soft ambient
-light, minimal shading, no new elements, no background change.
+rendering as the reference image(s). Soft dimensional 2.5D shading with
+gentle gloss on UI pieces (per the anchor's render rules), soft ambient
+light, no new elements, no background change.
 ```
 
 - 需要锁死具体颜色时补：`using ONLY this palette: [色板 hex 列表]`
