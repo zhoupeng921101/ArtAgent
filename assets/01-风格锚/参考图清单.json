@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "references": [
+    {
+      "id": "TP-UI-01",
+      "path": "assets/时光公主/150350.png",
+      "sha256": "d5b619a5e97f51c6d58445c29b5c154b1980a0d11a350ff505cdc8b6d24a93b2",
+      "width": 1080,
+      "height": 2160,
+      "source": "用户提供的本地《时光公主》截图；原始 URL 未登记。",
+      "approved_by": "用户",
+      "approved_on": "2026-07-15",
+      "approved_use": "首页 UI 的奶油主面、淡紫承托、柔金细边与明度层级审查证据。",
+      "forbidden_use": "不得借鉴信封、弹层几何、弹层交互语义，不得改变首页固定结构或模态化页面。",
+      "rights_status": "第三方版权素材；仅限内部美术研究与审查；未取得再分发或作为生成输入的授权。",
+      "generation_input_status": "raw-fullscreen-forbidden"
+    },
+    {
+      "id": "TP-UI-02",
+      "path": "assets/时光公主/150352.png",
+      "sha256": "cc448469482b598881099c6fc949887777dab7b3460634b28e3c9bb1acdc7bd2",
+      "width": 1080,
+      "height": 2160,
+      "source": "用户提供的本地《时光公主》截图；原始 URL 未登记。",
+      "approved_by": "用户",
+      "approved_on": "2026-07-15",
+      "approved_use": "温暖室内光、柔焦空间与前景焦点／背景低对比分离的审查证据。",
+      "forbidden_use": "不得借鉴原场景物件、入口布局、角色或社交条。",
+      "rights_status": "第三方版权素材；仅限内部美术研究与审查；未取得再分发或作为生成输入的授权。",
+      "generation_input_status": "raw-fullscreen-forbidden"
+    },
+    {
+      "id": "TP-UI-03",
+      "path": "assets/时光公主/150407.png",
+      "sha256": "f2da6ebc59fd21f5f11b2ed0b3e5dc6a5f3e8a0f5eaee695806e08af858e793f",
+      "width": 1080,
+      "height": 2160,
+      "source": "用户提供的本地《时光公主》截图；原始 URL 未登记。",
+      "approved_by": "用户",
+      "approved_on": "2026-07-15",
+      "approved_use": "档案册容器秩序与完整彩色项／锁定剪影状态对照的审查证据。",
+      "forbidden_use": "不得借鉴猫咪、星级、原网格尺寸或书页花纹。",
+      "rights_status": "第三方版权素材；仅限内部美术研究与审查；未取得再分发或作为生成输入的授权。",
+      "generation_input_status": "raw-fullscreen-forbidden"
+    },
+    {
+      "id": "TP-UI-04",
+      "path": "assets/时光公主/150413.png",
+      "sha256": "400ff04211468a2df1100a0d600878464b3e7dbd2d303dd2af338c25f445c83c",
+      "width": 1080,
+      "height": 2160,
+      "source": "用户提供的本地《时光公主》截图；原始 URL 未登记。",
+      "approved_by": "用户",
+      "approved_on": "2026-07-15",
+      "approved_use": "“寻找碎片”PLAY 的宽胶囊表面工艺、顶部短亮缘与克制暗带审查证据。",
+      "forbidden_use": "不得借鉴圆形进度球、礼物节点、里程碑瀑布布局、人物或活动结构。",
+      "rights_status": "第三方版权素材；仅限内部美术研究与审查；未取得再分发或作为生成输入的授权。",
+      "generation_input_status": "raw-fullscreen-forbidden"
+    },
+    {
+      "id": "TP-UI-05",
+      "path": "assets/时光公主/150427.png",
+      "sha256": "72b0d2ad5fd57663cb0370d23a82b7fdc005e50b6aab4ff9fa0674fe35f96d5c",
+      "width": 1080,
+      "height": 2160,
+      "source": "用户提供的本地《时光公主》截图；原始 URL 未登记。",
+      "approved_by": "用户",
+      "approved_on": "2026-07-15",
+      "approved_use": "暗化背景上的单张卡片聚焦、物件居中与纵向信息节奏审查证据。",
+      "forbidden_use": "不得借鉴服装、标签、星级、具体卡框或文字。",
+      "rights_status": "第三方版权素材；仅限内部美术研究与审查；未取得再分发或作为生成输入的授权。",
+      "generation_input_status": "raw-fullscreen-forbidden"
+    },
+    {
+      "id": "TP-UI-06",
+      "path": "assets/时光公主/150429.png",
+      "sha256": "e5cfe60cae59d5c4ca4cfb4f2f14af0e1d938b770425b6b7b694a17a8856c8d1",
+      "width": 1080,
+      "height": 2160,
+      "source": "用户提供的本地《时光公主》截图；原始 URL 未登记。",
+      "approved_by": "用户",
+      "approved_on": "2026-07-15",
+      "approved_use": "暗场单件聚光与短促揭示的审查证据。",
+      "forbidden_use": "不得借鉴礼盒、成就标、长光束、黑场强反差或密集闪点。",
+      "rights_status": "第三方版权素材；仅限内部美术研究与审查；未取得再分发或作为生成输入的授权。",
+      "generation_input_status": "raw-fullscreen-forbidden"
+    },
+    {
+      "id": "TP-UI-07",
+      "path": "assets/时光公主/150483.png",
+      "sha256": "05d5d21f8d510953824191c596f69f7551a343f3b7b68590d109970a14bf05c5",
+      "width": 1080,
+      "height": 2160,
+      "source": "用户提供的本地《时光公主》截图；原始 URL 未登记。",
+      "approved_by": "用户",
+      "approved_on": "2026-07-15",
+      "approved_use": "五色方块表面的圆润体积、单一高光、柔和边缘与缩小轮廓审查证据。",
+      "forbidden_use": "不得作为一般小物件、道具、图标、棋盘布局、背包格或页面结构证据。",
+      "rights_status": "第三方版权素材；仅限内部美术研究与审查；未取得再分发或作为生成输入的授权。",
+      "generation_input_status": "raw-fullscreen-forbidden"
+    }
+  ]
+}

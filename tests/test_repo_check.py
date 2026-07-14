@@ -1,6 +1,9 @@
+import hashlib
 import json
+import struct
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 from scripts.repo_check import check_repository
@@ -18,6 +21,7 @@ REQUIRED_FILES = (
     "assets/01-风格锚/风格锚.md",
     "assets/01-风格锚/风格圣经.md",
     "assets/01-风格锚/圣经参数.json",
+    "assets/01-风格锚/参考图清单.json",
     "assets/台账.md",
 )
 REQUIRED_DIRS = (
@@ -59,6 +63,63 @@ def make_clean_repo(root: Path) -> None:
         }),
         encoding="utf-8",
     )
+    write_reference_manifest(root)
+
+
+def make_png(width: int, height: int) -> bytes:
+    def chunk(kind: bytes, payload: bytes) -> bytes:
+        body = kind + payload
+        return struct.pack(">I", len(payload)) + body + struct.pack(">I", zlib.crc32(body))
+
+    rows = b"".join(b"\x00" + (b"\x00\x00\x00" * width) for _ in range(height))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(rows))
+        + chunk(b"IEND", b"")
+    )
+
+
+def write_reference_manifest(root: Path) -> Path:
+    filenames = (
+        "150350.png",
+        "150352.png",
+        "150407.png",
+        "150413.png",
+        "150427.png",
+        "150429.png",
+        "150483.png",
+    )
+    references = []
+    for number, filename in enumerate(filenames, start=1):
+        image_rel = f"assets/时光公主/{filename}"
+        image_path = root / image_rel
+        image_path.parent.mkdir(parents=True, exist_ok=True)
+        image_bytes = make_png(2, 3)
+        image_path.write_bytes(image_bytes)
+        references.append({
+            "id": f"TP-UI-{number:02d}",
+            "path": image_rel,
+            "sha256": hashlib.sha256(image_bytes).hexdigest(),
+            "width": 2,
+            "height": 3,
+            "source": "用户提供的本地《时光公主》截图；原始 URL 未登记。",
+            "approved_by": "用户",
+            "approved_on": "2026-07-15",
+            "approved_use": "仅限内部 UI 工艺审查。",
+            "forbidden_use": "不得再分发或作为生成输入。",
+            "rights_status": "第三方版权素材；仅限内部美术研究与审查；未取得再分发或作为生成输入的授权。",
+            "generation_input_status": "raw-fullscreen-forbidden",
+        })
+    manifest_path = root / "assets/01-风格锚/参考图清单.json"
+    manifest_path.write_text(
+        json.dumps({
+            "version": 1,
+            "references": references,
+        }, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    return manifest_path
 
 
 class RepoCheckTests(unittest.TestCase):
@@ -84,6 +145,13 @@ class RepoCheckTests(unittest.TestCase):
             errors = check_repository(root)
             self.assertTrue(any("legacy term" in e for e in errors))
 
+    def test_home_cta_phrase_is_not_reported_as_legacy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            (root / "AGENTS.md").write_text("寻找碎片 PLAY\n", encoding="utf-8")
+            self.assertEqual([], check_repository(root))
+
     def test_calibrated_fields_are_rejected_in_draft(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -97,6 +165,70 @@ class RepoCheckTests(unittest.TestCase):
             }), encoding="utf-8")
             errors = check_repository(root)
             self.assertTrue(any("calibrated field" in e for e in errors))
+
+    def test_clean_reference_manifest_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            self.assertEqual([], check_repository(root))
+
+    def test_reference_manifest_missing_required_identity_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            manifest_path = root / "assets/01-风格锚/参考图清单.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["references"].pop()
+            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            errors = check_repository(root)
+            self.assertTrue(any("reference identity/path mismatch" in e for e in errors))
+
+    def test_reference_manifest_wrong_path_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            manifest_path = root / "assets/01-风格锚/参考图清单.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            original_path = root / manifest["references"][0]["path"]
+            wrong_rel = "assets/时光公主/replacement.png"
+            (root / wrong_rel).write_bytes(original_path.read_bytes())
+            manifest["references"][0]["path"] = wrong_rel
+            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            errors = check_repository(root)
+            self.assertTrue(any("reference identity/path mismatch" in e for e in errors))
+
+    def test_reference_hash_mismatch_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            manifest_path = root / "assets/01-风格锚/参考图清单.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["references"][0]["sha256"] = "0" * 64
+            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            errors = check_repository(root)
+            self.assertTrue(any("reference hash mismatch" in e for e in errors))
+
+    def test_reference_missing_rights_status_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            manifest_path = root / "assets/01-风格锚/参考图清单.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            del manifest["references"][0]["rights_status"]
+            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            errors = check_repository(root)
+            self.assertTrue(any("missing reference field: rights_status" in e for e in errors))
+
+    def test_raw_fullscreen_marked_for_generation_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            manifest_path = root / "assets/01-风格锚/参考图清单.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["references"][0]["generation_input_status"] = "approved"
+            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            errors = check_repository(root)
+            self.assertTrue(any("invalid generation input status" in e for e in errors))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+import hashlib
 import json
 import re
+import struct
 import sys
 from pathlib import Path
 from urllib.parse import unquote
@@ -18,6 +20,7 @@ REQUIRED_FILES = (
     "assets/01-风格锚/风格锚.md",
     "assets/01-风格锚/风格圣经.md",
     "assets/01-风格锚/圣经参数.json",
+    "assets/01-风格锚/参考图清单.json",
     "assets/规格单/愚者牌面-规格.md",
     "assets/规格单/首页卡牌模块-规格.md",
     "assets/规格单/基础棋盘套件-规格.md",
@@ -44,6 +47,32 @@ CALIBRATED_FIELDS = (
     "margin_pct",
 )
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+SHA256_RE = re.compile(r"[0-9a-fA-F]{64}")
+DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+REFERENCE_MANIFEST = "assets/01-风格锚/参考图清单.json"
+REFERENCE_FIELDS = (
+    "id",
+    "path",
+    "sha256",
+    "width",
+    "height",
+    "source",
+    "approved_by",
+    "approved_on",
+    "approved_use",
+    "forbidden_use",
+    "rights_status",
+    "generation_input_status",
+)
+EXPECTED_REFERENCES = (
+    ("TP-UI-01", "assets/时光公主/150350.png"),
+    ("TP-UI-02", "assets/时光公主/150352.png"),
+    ("TP-UI-03", "assets/时光公主/150407.png"),
+    ("TP-UI-04", "assets/时光公主/150413.png"),
+    ("TP-UI-05", "assets/时光公主/150427.png"),
+    ("TP-UI-06", "assets/时光公主/150429.png"),
+    ("TP-UI-07", "assets/时光公主/150483.png"),
+)
 
 
 def active_markdown(root: Path):
@@ -52,6 +81,101 @@ def active_markdown(root: Path):
     style = [p for p in (root / "assets/01-风格锚").glob("*.md")]
     specs = [p for p in (root / "assets/规格单").glob("*.md")]
     return [p for p in direct + docs + style + specs + [root / "assets/台账.md"] if p.exists()]
+
+
+def png_dimensions(path: Path) -> tuple[int, int]:
+    with path.open("rb") as image:
+        header = image.read(24)
+    if (
+        len(header) != 24
+        or header[:8] != b"\x89PNG\r\n\x1a\n"
+        or header[12:16] != b"IHDR"
+        or struct.unpack(">I", header[8:12])[0] != 13
+    ):
+        raise ValueError("not a PNG with a valid IHDR header")
+    return struct.unpack(">II", header[16:24])
+
+
+def check_reference_manifest(root: Path, errors: list[str]) -> None:
+    manifest_path = root / REFERENCE_MANIFEST
+    if not manifest_path.is_file():
+        return
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        errors.append(f"invalid reference manifest JSON: {exc}")
+        return
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("references"), list):
+        errors.append("invalid reference manifest: references must be a list")
+        return
+    actual_identities = tuple(
+        (reference.get("id"), reference.get("path"))
+        if isinstance(reference, dict)
+        else (None, None)
+        for reference in manifest["references"]
+    )
+    if actual_identities != EXPECTED_REFERENCES:
+        errors.append("reference identity/path mismatch: expected TP-UI-01 through TP-UI-07 in canonical order")
+
+    seen_ids: set[str] = set()
+    seen_paths: set[str] = set()
+    for index, reference in enumerate(manifest["references"]):
+        if not isinstance(reference, dict):
+            errors.append(f"invalid reference entry at index {index}: expected object")
+            continue
+        label = reference.get("id", f"index {index}")
+        missing = [field for field in REFERENCE_FIELDS if field not in reference]
+        for field in missing:
+            errors.append(f"missing reference field: {field} ({label})")
+        if missing:
+            continue
+
+        reference_id = reference["id"]
+        reference_path = reference["path"]
+        if not isinstance(reference_id, str) or not reference_id:
+            errors.append(f"invalid reference ID at index {index}")
+        elif reference_id in seen_ids:
+            errors.append(f"duplicate reference ID: {reference_id}")
+        else:
+            seen_ids.add(reference_id)
+        if not isinstance(reference_path, str) or not reference_path:
+            errors.append(f"invalid reference path: {label}")
+            continue
+        if reference_path in seen_paths:
+            errors.append(f"duplicate reference path: {reference_path}")
+        else:
+            seen_paths.add(reference_path)
+
+        sha256 = reference["sha256"]
+        if not isinstance(sha256, str) or SHA256_RE.fullmatch(sha256) is None:
+            errors.append(f"invalid reference SHA-256: {label}")
+        width = reference["width"]
+        height = reference["height"]
+        if type(width) is not int or width <= 0 or type(height) is not int or height <= 0:
+            errors.append(f"invalid reference dimensions: {label}")
+        approved_on = reference["approved_on"]
+        if not isinstance(approved_on, str) or DATE_RE.fullmatch(approved_on) is None:
+            errors.append(f"invalid reference approval date: {label}")
+        if reference["generation_input_status"] != "raw-fullscreen-forbidden":
+            errors.append(f"invalid generation input status: {label}")
+
+        image_path = root / reference_path
+        if not image_path.is_file():
+            errors.append(f"missing reference file: {reference_path}")
+            continue
+        actual_sha256 = hashlib.sha256(image_path.read_bytes()).hexdigest()
+        if isinstance(sha256, str) and SHA256_RE.fullmatch(sha256) and actual_sha256 != sha256.lower():
+            errors.append(f"reference hash mismatch: {label} ({reference_path})")
+        try:
+            actual_width, actual_height = png_dimensions(image_path)
+        except (OSError, ValueError, struct.error) as exc:
+            errors.append(f"invalid reference PNG: {label} ({exc})")
+        else:
+            if (actual_width, actual_height) != (width, height):
+                errors.append(
+                    f"reference dimension mismatch: {label} "
+                    f"expected {width}x{height}, got {actual_width}x{actual_height}"
+                )
 
 
 def check_repository(root: Path) -> list[str]:
@@ -67,7 +191,12 @@ def check_repository(root: Path) -> list[str]:
         text = doc.read_text(encoding="utf-8")
         rel_doc = doc.relative_to(root)
         for term in LEGACY_TERMS:
-            if term in text:
+            found = (
+                re.search(r"寻找碎片(?!\s+PLAY\b)", text) is not None
+                if term == "寻找碎片"
+                else term in text
+            )
+            if found:
                 errors.append(f"legacy term in {rel_doc}: {term}")
         for raw_target in LINK_RE.findall(text):
             target = unquote(raw_target.strip().strip("<>"))
@@ -101,6 +230,7 @@ def check_repository(root: Path) -> list[str]:
             for field in CALIBRATED_FIELDS:
                 if field in config:
                     errors.append(f"calibrated field present in draft config: {field}")
+    check_reference_manifest(root, errors)
     return errors
 
 
