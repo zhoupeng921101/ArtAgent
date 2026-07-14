@@ -35,6 +35,19 @@ REQUIRED_DIRS = (
     "assets/05-整屏样机",
     "docs/研究归档",
 )
+TEST_HERO_SPEC_CONTENT = {
+    "assets/规格单/首页卡牌模块-规格.md": (
+        "TP-UI-01 TP-UI-02 TP-UI-04 审查证据 "
+        "raw-fullscreen-forbidden 不得直接挂载到生成或编辑请求\n"
+    ),
+    "assets/规格单/基础棋盘套件-规格.md": (
+        "TP-UI-07 审查证据 raw-fullscreen-forbidden 不得直接挂载到生成或编辑请求\n"
+    ),
+    "assets/规格单/结算修复面板-规格.md": (
+        "TP-UI-05 TP-UI-06 审查证据 "
+        "raw-fullscreen-forbidden 不得直接挂载到生成或编辑请求\n"
+    ),
+}
 
 
 def make_clean_repo(root: Path) -> None:
@@ -44,15 +57,13 @@ def make_clean_repo(root: Path) -> None:
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("# clean\n", encoding="utf-8")
-    for rel in (
-        "assets/规格单/愚者牌面-规格.md",
-        "assets/规格单/首页卡牌模块-规格.md",
-        "assets/规格单/基础棋盘套件-规格.md",
-        "assets/规格单/结算修复面板-规格.md",
-    ):
+    for rel, content in {
+        "assets/规格单/愚者牌面-规格.md": "# clean\n",
+        **TEST_HERO_SPEC_CONTENT,
+    }.items():
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("# clean\n", encoding="utf-8")
+        path.write_text(content, encoding="utf-8")
     (root / ".gitignore").write_text(
         "assets/时光公主/\n*.rar\n.superpowers/brainstorm/\n",
         encoding="utf-8",
@@ -93,7 +104,7 @@ TEST_REFERENCE_FILES = (
 )
 TEST_IMAGE_BYTES = make_png(2, 3)
 TEST_IMAGE_SHA256 = hashlib.sha256(TEST_IMAGE_BYTES).hexdigest()
-TEST_CANONICAL_REFERENCE_SPECS = tuple(
+TEST_EXPECTED_REFERENCES = tuple(
     (
         f"TP-UI-{number:02d}",
         f"assets/时光公主/{filename}",
@@ -103,7 +114,7 @@ TEST_CANONICAL_REFERENCE_SPECS = tuple(
     )
     for number, filename in enumerate(TEST_REFERENCE_FILES, start=1)
 )
-TEST_EXPECTED_REFERENCES = tuple(spec[:2] for spec in TEST_CANONICAL_REFERENCE_SPECS)
+TEST_EXPECTED_REFERENCE_IDENTITIES = tuple(spec[:2] for spec in TEST_EXPECTED_REFERENCES)
 
 
 def check_test_repository(root: Path) -> list[str]:
@@ -111,8 +122,8 @@ def check_test_repository(root: Path) -> list[str]:
         patch.object(repo_check_module, "EXPECTED_REFERENCES", TEST_EXPECTED_REFERENCES),
         patch.object(
             repo_check_module,
-            "CANONICAL_REFERENCE_SPECS",
-            TEST_CANONICAL_REFERENCE_SPECS,
+            "EXPECTED_REFERENCE_IDENTITIES",
+            TEST_EXPECTED_REFERENCE_IDENTITIES,
         ),
     ):
         return check_repository(root)
@@ -337,6 +348,46 @@ class RepoCheckTests(unittest.TestCase):
                 errors = check_test_repository(root)
 
                 self.assertTrue(any(f"invalid reference usage list: {field}" in e for e in errors))
+
+    def test_result_spec_missing_approved_reference_id_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            spec_path = root / "assets/规格单/结算修复面板-规格.md"
+            spec_path.write_text(
+                TEST_HERO_SPEC_CONTENT["assets/规格单/结算修复面板-规格.md"].replace(
+                    "TP-UI-06", ""
+                ),
+                encoding="utf-8",
+            )
+
+            errors = check_test_repository(root)
+
+            self.assertTrue(any(
+                "controlled Hero spec requirement missing in assets/规格单/结算修复面板-规格.md: TP-UI-06"
+                in error
+                for error in errors
+            ))
+
+    def test_result_spec_missing_generation_isolation_is_reported(self):
+        markers = ("raw-fullscreen-forbidden", "不得直接挂载到生成或编辑请求")
+        for marker in markers:
+            with self.subTest(marker=marker), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                spec_path = root / "assets/规格单/结算修复面板-规格.md"
+                spec_path.write_text(
+                    TEST_HERO_SPEC_CONTENT["assets/规格单/结算修复面板-规格.md"].replace(marker, ""),
+                    encoding="utf-8",
+                )
+
+                errors = check_test_repository(root)
+
+                self.assertTrue(any(
+                    f"controlled Hero spec requirement missing in assets/规格单/结算修复面板-规格.md: {marker}"
+                    in error
+                    for error in errors
+                ))
 
 
 if __name__ == "__main__":

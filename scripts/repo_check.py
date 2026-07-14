@@ -63,7 +63,7 @@ REFERENCE_FIELDS = (
     "rights_status",
     "generation_input_status",
 )
-CANONICAL_REFERENCE_SPECS = (
+EXPECTED_REFERENCES = (
     (
         "TP-UI-01",
         "assets/时光公主/150350.png",
@@ -114,13 +114,36 @@ CANONICAL_REFERENCE_SPECS = (
         2160,
     ),
 )
-EXPECTED_REFERENCES = tuple(spec[:2] for spec in CANONICAL_REFERENCE_SPECS)
+EXPECTED_REFERENCE_IDENTITIES = tuple(spec[:2] for spec in EXPECTED_REFERENCES)
 FIXED_REFERENCE_METADATA = {
     "source": "用户提供的本地《时光公主》截图；原始 URL 未登记。",
     "approved_by": "用户",
     "approved_on": "2026-07-15",
     "rights_status": "第三方版权素材；仅限内部美术研究与审查；未取得再分发或作为生成输入的授权。",
     "generation_input_status": "raw-fullscreen-forbidden",
+}
+CONTROLLED_HERO_SPEC_REQUIREMENTS = {
+    "assets/规格单/首页卡牌模块-规格.md": (
+        "TP-UI-01",
+        "TP-UI-02",
+        "TP-UI-04",
+        "审查证据",
+        "raw-fullscreen-forbidden",
+        "不得直接挂载到生成或编辑请求",
+    ),
+    "assets/规格单/基础棋盘套件-规格.md": (
+        "TP-UI-07",
+        "审查证据",
+        "raw-fullscreen-forbidden",
+        "不得直接挂载到生成或编辑请求",
+    ),
+    "assets/规格单/结算修复面板-规格.md": (
+        "TP-UI-05",
+        "TP-UI-06",
+        "审查证据",
+        "raw-fullscreen-forbidden",
+        "不得直接挂载到生成或编辑请求",
+    ),
 }
 
 
@@ -163,10 +186,10 @@ def check_reference_manifest(root: Path, errors: list[str]) -> None:
         else (None, None)
         for reference in manifest["references"]
     )
-    if actual_identities != EXPECTED_REFERENCES:
+    if actual_identities != EXPECTED_REFERENCE_IDENTITIES:
         errors.append("reference identity/path mismatch: expected TP-UI-01 through TP-UI-07 in canonical order")
 
-    canonical_by_id = {spec[0]: spec for spec in CANONICAL_REFERENCE_SPECS}
+    canonical_by_id = {spec[0]: spec for spec in EXPECTED_REFERENCES}
     seen_ids: set[str] = set()
     seen_paths: set[str] = set()
     for index, reference in enumerate(manifest["references"]):
@@ -246,6 +269,17 @@ def check_reference_manifest(root: Path, errors: list[str]) -> None:
                 )
 
 
+def check_controlled_hero_specs(root: Path, errors: list[str]) -> None:
+    for rel, requirements in CONTROLLED_HERO_SPEC_REQUIREMENTS.items():
+        spec_path = root / rel
+        if not spec_path.is_file():
+            continue
+        text = spec_path.read_text(encoding="utf-8")
+        for requirement in requirements:
+            if requirement not in text:
+                errors.append(f"controlled Hero spec requirement missing in {rel}: {requirement}")
+
+
 def check_repository(root: Path) -> list[str]:
     errors: list[str] = []
     for rel in REQUIRED_DIRS:
@@ -299,6 +333,7 @@ def check_repository(root: Path) -> list[str]:
                 if field in config:
                     errors.append(f"calibrated field present in draft config: {field}")
     check_reference_manifest(root, errors)
+    check_controlled_hero_specs(root, errors)
     return errors
 
 
