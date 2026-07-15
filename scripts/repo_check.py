@@ -27,6 +27,10 @@ REQUIRED_FILES = (
     "assets/规格单/结算修复面板-规格.md",
     "assets/台账.md",
 )
+REQUIRED_FILES = REQUIRED_FILES + (
+    ".agents/skills/game-ui-art/SKILL.md",
+    ".agents/skills/game-ui-art/agents/openai.yaml",
+)
 REQUIRED_DIRS = (
     "assets/00-参考图/画风",
     "assets/00-参考图/对标",
@@ -37,6 +41,13 @@ REQUIRED_DIRS = (
     "docs/研究归档",
 )
 LEGACY_TERMS = ("订单玩法", "寻找碎片", "牌扇 = 订单", "全局深色底+固定果冻方块")
+LEGACY_ASSISTANT_MARKERS = (
+    "Clau" + "de",
+    "." + "clau" + "de",
+    "Anth" + "ropic",
+)
+TEXT_SUFFIXES = {".md", ".py", ".json", ".yaml", ".yml", ".html"}
+SKIP_SCAN_DIRS = {".git", ".worktrees", ".superpowers", "__pycache__"}
 REQUIRED_IGNORES = ("assets/时光公主/", "*.rar", ".superpowers/brainstorm/")
 CALIBRATED_FIELDS = (
     "palette",
@@ -155,6 +166,25 @@ def active_markdown(root: Path):
     return [p for p in direct + docs + style + specs + [root / "assets/台账.md"] if p.exists()]
 
 
+def active_text_files(root: Path):
+    for path in root.rglob("*"):
+        if not path.is_file() or path.suffix.lower() not in TEXT_SUFFIXES:
+            continue
+        if any(part in SKIP_SCAN_DIRS for part in path.relative_to(root).parts):
+            continue
+        yield path
+
+
+def read_utf8_text(path: Path, root: Path, errors: list[str]) -> str | None:
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        error = f"cannot decode UTF-8 text file: {path.relative_to(root)}"
+        if error not in errors:
+            errors.append(error)
+        return None
+
+
 def png_dimensions(path: Path) -> tuple[int, int]:
     with path.open("rb") as image:
         header = image.read(24)
@@ -172,8 +202,11 @@ def check_reference_manifest(root: Path, errors: list[str]) -> None:
     manifest_path = root / REFERENCE_MANIFEST
     if not manifest_path.is_file():
         return
+    manifest_text = read_utf8_text(manifest_path, root, errors)
+    if manifest_text is None:
+        return
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest = json.loads(manifest_text)
     except (OSError, json.JSONDecodeError) as exc:
         errors.append(f"invalid reference manifest JSON: {exc}")
         return
@@ -274,7 +307,9 @@ def check_controlled_hero_specs(root: Path, errors: list[str]) -> None:
         spec_path = root / rel
         if not spec_path.is_file():
             continue
-        text = spec_path.read_text(encoding="utf-8")
+        text = read_utf8_text(spec_path, root, errors)
+        if text is None:
+            continue
         for requirement in requirements:
             if requirement not in text:
                 errors.append(f"controlled Hero spec requirement missing in {rel}: {requirement}")
@@ -289,8 +324,46 @@ def check_repository(root: Path) -> list[str]:
         if not (root / rel).is_file():
             errors.append(f"missing required file: {rel}")
 
+    legacy_dir = root / ("." + "clau" + "de")
+    if legacy_dir.exists():
+        errors.append(f"legacy assistant directory present: {legacy_dir.name}")
+
+    for source in active_text_files(root):
+        text = read_utf8_text(source, root, errors)
+        if text is None:
+            continue
+        for marker in LEGACY_ASSISTANT_MARKERS:
+            if marker.casefold() in text.casefold():
+                errors.append(
+                    f"legacy assistant marker in {source.relative_to(root)}: {marker}"
+                )
+
+    skill_path = root / ".agents/skills/game-ui-art/SKILL.md"
+    if skill_path.exists():
+        skill_text = read_utf8_text(skill_path, root, errors)
+        if skill_text is not None and (
+            "Codex" not in skill_text or "gpt-image-2" not in skill_text
+        ):
+            errors.append("Codex project skill must name Codex and gpt-image-2")
+
+    metadata_path = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+    if metadata_path.exists():
+        metadata_text = read_utf8_text(metadata_path, root, errors)
+        required_metadata = (
+            "display_name:",
+            "short_description:",
+            "default_prompt:",
+            "$game-ui-art",
+        )
+        if metadata_text is not None and any(
+            token not in metadata_text for token in required_metadata
+        ):
+            errors.append("Codex project skill metadata is incomplete")
+
     for doc in active_markdown(root):
-        text = doc.read_text(encoding="utf-8")
+        text = read_utf8_text(doc, root, errors)
+        if text is None:
+            continue
         rel_doc = doc.relative_to(root)
         for term in LEGACY_TERMS:
             found = (
@@ -311,27 +384,33 @@ def check_repository(root: Path) -> list[str]:
                 errors.append(f"broken local link in {rel_doc}: {raw_target}")
 
     ignore_path = root / ".gitignore"
-    ignore_text = ignore_path.read_text(encoding="utf-8") if ignore_path.exists() else ""
+    ignore_text = (
+        read_utf8_text(ignore_path, root, errors) if ignore_path.exists() else ""
+    )
+    if ignore_text is None:
+        ignore_text = ""
     for pattern in REQUIRED_IGNORES:
         if pattern not in ignore_text:
             errors.append(f"missing ignore rule: {pattern}")
 
     config_path = root / "assets/01-风格锚/圣经参数.json"
     if config_path.exists():
-        try:
-            config = json.loads(config_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as exc:
-            errors.append(f"invalid bible config JSON: {exc}")
-        else:
-            if config.get("status") != "draft-unfrozen":
-                errors.append("bible config status must be draft-unfrozen")
-            if config.get("palette_status") != "provisional":
-                errors.append("palette_status must be provisional")
-            if config.get("density_anchor_status") != "uncalibrated":
-                errors.append("density_anchor_status must be uncalibrated")
-            for field in CALIBRATED_FIELDS:
-                if field in config:
-                    errors.append(f"calibrated field present in draft config: {field}")
+        config_text = read_utf8_text(config_path, root, errors)
+        if config_text is not None:
+            try:
+                config = json.loads(config_text)
+            except json.JSONDecodeError as exc:
+                errors.append(f"invalid bible config JSON: {exc}")
+            else:
+                if config.get("status") != "draft-unfrozen":
+                    errors.append("bible config status must be draft-unfrozen")
+                if config.get("palette_status") != "provisional":
+                    errors.append("palette_status must be provisional")
+                if config.get("density_anchor_status") != "uncalibrated":
+                    errors.append("density_anchor_status must be uncalibrated")
+                for field in CALIBRATED_FIELDS:
+                    if field in config:
+                        errors.append(f"calibrated field present in draft config: {field}")
     check_reference_manifest(root, errors)
     check_controlled_hero_specs(root, errors)
     return errors

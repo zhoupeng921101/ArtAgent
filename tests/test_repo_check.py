@@ -76,6 +76,23 @@ def make_clean_repo(root: Path) -> None:
         }),
         encoding="utf-8",
     )
+    skill = root / ".agents/skills/game-ui-art/SKILL.md"
+    skill.parent.mkdir(parents=True, exist_ok=True)
+    skill.write_text(
+        "---\nname: game-ui-art\n"
+        "description: Use when producing project game art.\n---\n"
+        "Use Codex with gpt-image-2.\n",
+        encoding="utf-8",
+    )
+    metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+    metadata.parent.mkdir(parents=True, exist_ok=True)
+    metadata.write_text(
+        "interface:\n"
+        "  display_name: \"塔罗方块 UI 美术\"\n"
+        "  short_description: \"制作、迭代并评审塔罗方块手游 UI 与牌面美术\"\n"
+        "  default_prompt: \"使用 $game-ui-art 制作或评审手游 UI 美术。\"\n",
+        encoding="utf-8",
+    )
     write_reference_manifest(root)
 
 
@@ -190,6 +207,64 @@ class RepoCheckTests(unittest.TestCase):
             make_clean_repo(root)
             (root / "AGENTS.md").write_text("寻找碎片 PLAY\n", encoding="utf-8")
             self.assertEqual([], check_test_repository(root))
+
+    def test_legacy_agent_directory_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            legacy_dir = root / ("." + "clau" + "de")
+            legacy_dir.mkdir()
+            errors = check_repository(root)
+            self.assertTrue(any("legacy assistant directory" in e for e in errors))
+
+    def test_legacy_agent_marker_in_source_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            source = root / "scripts/contact_sheet.py"
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_text("tell " + ("Clau" + "de"), encoding="utf-8")
+            errors = check_repository(root)
+            self.assertTrue(any("legacy assistant marker" in e for e in errors))
+
+    def test_codex_project_skill_is_required(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            (root / ".agents/skills/game-ui-art/SKILL.md").unlink()
+            errors = check_repository(root)
+            self.assertTrue(any("missing required file" in e for e in errors))
+
+    def test_project_skill_requires_codex_image_runtime(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            skill = root / ".agents/skills/game-ui-art/SKILL.md"
+            skill.write_text("---\nname: game-ui-art\ndescription: clean\n---\n", encoding="utf-8")
+            errors = check_repository(root)
+            self.assertTrue(any("Codex project skill" in e for e in errors))
+
+    def test_project_skill_ui_metadata_is_required(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            metadata.write_text("interface: {}\n", encoding="utf-8")
+            errors = check_repository(root)
+            self.assertTrue(any("Codex project skill metadata" in e for e in errors))
+
+    def test_undecodable_active_text_file_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            source = root / "docs/broken.md"
+            source.write_bytes(b"\xff")
+            try:
+                errors = check_repository(root)
+            except UnicodeDecodeError as exc:
+                self.fail(f"repository checker crashed on invalid UTF-8: {exc}")
+            expected = f"cannot decode UTF-8 text file: {Path('docs/broken.md')}"
+            self.assertTrue(any(expected in e for e in errors))
 
     def test_calibrated_fields_are_rejected_in_draft(self):
         with tempfile.TemporaryDirectory() as tmp:
