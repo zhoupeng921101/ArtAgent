@@ -469,6 +469,190 @@ class RepoCheckTests(unittest.TestCase):
                     for error in errors
                 ))
 
+    def test_project_skill_metadata_rejects_semantically_duplicate_quoted_interface_field(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            metadata.write_text(
+                metadata.read_text(encoding="utf-8")
+                + '  "short_description": "x"\n',
+                encoding="utf-8",
+            )
+
+            errors = check_repository(root)
+
+            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
+            self.assertTrue(any(
+                "invalid Codex project skill interface field" in error
+                and "duplicate short_description" in error
+                and expected_path in error
+                and "line 5" in error
+                for error in errors
+            ))
+
+    def test_project_skill_metadata_rejects_semantically_duplicate_spaced_interface_field(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            metadata.write_text(
+                metadata.read_text(encoding="utf-8")
+                + '  default_prompt : "no token"\n',
+                encoding="utf-8",
+            )
+
+            errors = check_repository(root)
+
+            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
+            self.assertTrue(any(
+                "invalid Codex project skill interface field" in error
+                and "duplicate default_prompt" in error
+                and expected_path in error
+                and "line 5" in error
+                for error in errors
+            ))
+
+    def test_project_skill_metadata_rejects_semantically_duplicate_single_quoted_interface_field(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            metadata.write_text(
+                metadata.read_text(encoding="utf-8")
+                + "  'display_name' : \"duplicate\"\n",
+                encoding="utf-8",
+            )
+
+            errors = check_repository(root)
+
+            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
+            self.assertTrue(any(
+                "invalid Codex project skill interface field" in error
+                and "duplicate display_name" in error
+                and expected_path in error
+                and "line 5" in error
+                for error in errors
+            ))
+
+    def test_project_skill_metadata_rejects_malformed_interface_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            metadata.write_text(
+                metadata.read_text(encoding="utf-8") + '  broken "value"\n',
+                encoding="utf-8",
+            )
+
+            errors = check_repository(root)
+
+            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
+            self.assertTrue(any(
+                "invalid Codex project skill interface field" in error
+                and "malformed field" in error
+                and expected_path in error
+                and "line 5" in error
+                for error in errors
+            ))
+
+    def test_project_skill_metadata_rejects_unknown_interface_field(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            metadata.write_text(
+                metadata.read_text(encoding="utf-8")
+                + '  "unknown_field" : "value"\n',
+                encoding="utf-8",
+            )
+
+            errors = check_repository(root)
+
+            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
+            self.assertTrue(any(
+                "invalid Codex project skill interface field" in error
+                and "unknown field unknown_field" in error
+                and expected_path in error
+                and "line 5" in error
+                for error in errors
+            ))
+
+    def test_project_skill_metadata_rejects_indented_yaml_document_markers(self):
+        for marker in ("...", "---"):
+            with self.subTest(marker=marker), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+                metadata.write_text(
+                    metadata.read_text(encoding="utf-8") + f"  {marker}\n",
+                    encoding="utf-8",
+                )
+
+                errors = check_repository(root)
+
+                expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
+                self.assertTrue(any(
+                    "invalid Codex project skill interface field" in error
+                    and "malformed field" in error
+                    and expected_path in error
+                    and "line 5" in error
+                    for error in errors
+                ))
+
+    def test_project_skill_metadata_normalizes_interface_key_spelling(self):
+        variants = ('"interface" :', "'interface' :", "interface :")
+        for interface_line in variants:
+            with self.subTest(interface_line=interface_line), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+                content = metadata.read_text(encoding="utf-8")
+                metadata.write_text(
+                    content.replace("interface:", interface_line, 1),
+                    encoding="utf-8",
+                )
+
+                self.assertEqual([], check_test_repository(root))
+
+    def test_project_skill_metadata_counts_normalized_duplicate_interface_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            metadata.write_text(
+                metadata.read_text(encoding="utf-8")
+                + "'interface' :\n"
+                + '  display_name: "duplicate"\n',
+                encoding="utf-8",
+            )
+
+            errors = check_repository(root)
+
+            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
+            self.assertTrue(any(
+                "duplicate Codex skill metadata top-level field" in error
+                and "interface" in error
+                and expected_path in error
+                for error in errors
+            ))
+
+    def test_project_skill_metadata_does_not_parse_dependencies_or_policy_as_interface_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            metadata.write_text(
+                metadata.read_text(encoding="utf-8")
+                + "dependencies:\n"
+                + '  package: "example"\n'
+                + "policy:\n"
+                + '  network: "restricted"\n',
+                encoding="utf-8",
+            )
+
+            self.assertEqual([], check_test_repository(root))
+
     def test_project_skill_metadata_allows_yaml_document_markers(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -541,6 +725,49 @@ class RepoCheckTests(unittest.TestCase):
             )
             errors = check_repository(root)
             self.assertTrue(any("Codex project skill metadata" in e for e in errors))
+
+    def test_project_skill_default_prompt_requires_independent_skill_token(self):
+        invalid_prompts = (
+            "$game-ui-artificial",
+            "prefix$game-ui-artSuffix",
+            "$game-ui-art_suffix",
+        )
+        for prompt in invalid_prompts:
+            with self.subTest(prompt=prompt), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+                metadata.write_text(
+                    "interface:\n"
+                    '  display_name: "塔罗方块 UI 美术"\n'
+                    '  short_description: "制作、迭代并评审塔罗方块手游 UI、塔罗牌面与方块美术"\n'
+                    f'  default_prompt: "{prompt}"\n',
+                    encoding="utf-8",
+                )
+
+                errors = check_repository(root)
+
+                expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
+                self.assertTrue(any(
+                    "default_prompt must contain independent $game-ui-art token" in error
+                    and expected_path in error
+                    for error in errors
+                ))
+
+    def test_project_skill_default_prompt_allows_independent_skill_token(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            metadata.write_text(
+                "interface:\n"
+                '  display_name: "塔罗方块 UI 美术"\n'
+                '  short_description: "制作、迭代并评审塔罗方块手游 UI、塔罗牌面与方块美术"\n'
+                '  default_prompt: "使用 $game-ui-art 制作手游 UI 美术。"\n',
+                encoding="utf-8",
+            )
+
+            self.assertEqual([], check_test_repository(root))
 
     def test_undecodable_active_text_file_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:

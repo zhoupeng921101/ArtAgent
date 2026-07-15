@@ -51,6 +51,7 @@ SKIP_SCAN_DIRS = {".git", ".worktrees", ".superpowers", "__pycache__"}
 SKILL_INTERFACE_FIELDS = ("display_name", "short_description", "default_prompt")
 ALLOWED_SKILL_METADATA_TOP_LEVEL_FIELDS = {"interface", "dependencies", "policy"}
 REQUIRED_SKILL_B_GATE_MATERIALS = ("审查框架", "四-B 清单")
+SKILL_TOKEN_RE = re.compile(r"(?<![\w-])\$game-ui-art(?![\w-])")
 CANONICAL_PROJECT_SKILL = Path(".agents/skills/game-ui-art/SKILL.md")
 REQUIRED_IGNORES = ("assets/时光公主/", "*.rar", ".superpowers/brainstorm/")
 CALIBRATED_FIELDS = (
@@ -203,45 +204,9 @@ def read_utf8_text(path: Path, root: Path, errors: list[str]) -> str | None:
         return None
 
 
-def parse_skill_interface_metadata(text: str) -> dict[str, str] | None:
-    lines = text.splitlines()
-    try:
-        interface_index = lines.index("interface:")
-    except ValueError:
-        return None
-
-    values: dict[str, str] = {}
-    for line in lines[interface_index + 1:]:
-        if line and not line[0].isspace():
-            break
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            continue
-        field = next(
-            (name for name in SKILL_INTERFACE_FIELDS if stripped.startswith(f"{name}:")),
-            None,
-        )
-        if field is None:
-            continue
-        match = re.fullmatch(rf"  {re.escape(field)}: (\".*\")", line)
-        if match is None or field in values:
-            return None
-        try:
-            value = json.loads(match.group(1))
-        except json.JSONDecodeError:
-            return None
-        if not isinstance(value, str):
-            return None
-        values[field] = value
-
-    if set(values) != set(SKILL_INTERFACE_FIELDS):
-        return None
-    return values
-
-
-def parse_skill_metadata_top_level_key(line: str) -> str | None:
+def parse_skill_metadata_mapping(line: str) -> tuple[str, str] | None:
     double_quoted = re.fullmatch(
-        r'("(?:[^"\\]|\\.)*")\s*:(?:\s.*)?',
+        r'("(?:[^"\\]|\\.)*")\s*:\s*(.*)',
         line,
     )
     if double_quoted is not None:
@@ -249,16 +214,83 @@ def parse_skill_metadata_top_level_key(line: str) -> str | None:
             key = json.loads(double_quoted.group(1))
         except json.JSONDecodeError:
             return None
-        return key if isinstance(key, str) else None
+        return (key, double_quoted.group(2)) if isinstance(key, str) else None
 
-    single_quoted = re.fullmatch(r"'((?:[^']|'')*)'\s*:(?:\s.*)?", line)
+    single_quoted = re.fullmatch(r"'((?:[^']|'')*)'\s*:\s*(.*)", line)
     if single_quoted is not None:
-        return single_quoted.group(1).replace("''", "'")
+        return single_quoted.group(1).replace("''", "'"), single_quoted.group(2)
 
-    plain = re.fullmatch(r"([^'\"\s:#][^:#]*?)\s*:(?:\s.*)?", line)
+    plain = re.fullmatch(r"([^'\"\s:#][^:#]*?)\s*:\s*(.*)", line)
     if plain is not None:
-        return plain.group(1).strip()
+        return plain.group(1).strip(), plain.group(2)
     return None
+
+
+def parse_skill_metadata_top_level_key(line: str) -> str | None:
+    parsed = parse_skill_metadata_mapping(line)
+    return parsed[0] if parsed is not None else None
+
+
+def parse_skill_interface_metadata(
+    text: str,
+) -> tuple[dict[str, str], list[tuple[int, str]]]:
+    lines = text.splitlines()
+    interface_index = next(
+        (
+            index
+            for index, line in enumerate(lines)
+            if line
+            and not line[0].isspace()
+            and parse_skill_metadata_top_level_key(line) == "interface"
+        ),
+        None,
+    )
+    if interface_index is None:
+        return {}, []
+
+    values: dict[str, str] = {}
+    field_counts = {field: 0 for field in SKILL_INTERFACE_FIELDS}
+    issues: list[tuple[int, str]] = []
+    for line_number, line in enumerate(
+        lines[interface_index + 1:],
+        start=interface_index + 2,
+    ):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if not line[0].isspace():
+            break
+
+        parsed = parse_skill_metadata_mapping(line.lstrip())
+        if parsed is None:
+            issues.append((line_number, "malformed field"))
+            continue
+        field, rendered_value = parsed
+        if field not in field_counts:
+            issues.append((line_number, f"unknown field {field}"))
+            continue
+
+        field_counts[field] += 1
+        if field_counts[field] > 1:
+            issues.append((line_number, f"duplicate {field}"))
+            continue
+        if re.fullmatch(r'"(?:[^"\\]|\\.)*"', rendered_value) is None:
+            issues.append((line_number, f"{field} must be a double-quoted string"))
+            continue
+        try:
+            value = json.loads(rendered_value)
+        except json.JSONDecodeError:
+            issues.append((line_number, f"{field} must be a double-quoted string"))
+            continue
+        if not isinstance(value, str):
+            issues.append((line_number, f"{field} must be a double-quoted string"))
+            continue
+        values[field] = value
+
+    for field, count in field_counts.items():
+        if count == 0:
+            issues.append((interface_index + 1, f"missing {field}"))
+    return values, issues
 
 
 def skill_metadata_top_level_issues(
@@ -270,12 +302,13 @@ def skill_metadata_top_level_issues(
         field: 0 for field in ALLOWED_SKILL_METADATA_TOP_LEVEL_FIELDS
     }
     for line_number, line in enumerate(text.splitlines(), start=1):
-        if (
-            not line.strip()
-            or line[0].isspace()
-            or line.startswith("#")
-            or line.strip() in {"---", "..."}
-        ):
+        if not line.strip() or line.startswith("#"):
+            continue
+        if line[0].isspace():
+            if line.strip() in {"---", "..."}:
+                malformed.append((line_number, line))
+            continue
+        if line.strip() in {"---", "..."}:
             continue
         field = parse_skill_metadata_top_level_key(line)
         if field is None:
@@ -494,16 +527,27 @@ def check_repository(root: Path) -> list[str]:
                     f"in {metadata_path.relative_to(root)}: interface"
                 )
             else:
-                metadata = parse_skill_interface_metadata(metadata_text)
-                if metadata is None:
+                metadata, interface_issues = parse_skill_interface_metadata(
+                    metadata_text
+                )
+                for line_number, issue in interface_issues:
+                    errors.append(
+                        "invalid Codex project skill interface field "
+                        f"in {metadata_path.relative_to(root)} "
+                        f"at line {line_number}: {issue}"
+                    )
+                if interface_issues:
                     errors.append("Codex project skill metadata is incomplete or invalid")
+                    metadata = {}
                 elif not 25 <= len(metadata["short_description"]) <= 64:
                     errors.append(
                         "Codex project skill metadata short_description must be 25-64 characters"
                     )
-                elif "$game-ui-art" not in metadata["default_prompt"]:
+                elif SKILL_TOKEN_RE.search(metadata["default_prompt"]) is None:
                     errors.append(
-                        "Codex project skill metadata default_prompt must contain $game-ui-art"
+                        "Codex project skill metadata default_prompt must contain "
+                        "independent $game-ui-art token "
+                        f"in {metadata_path.relative_to(root)}"
                     )
 
     for doc in active_markdown(root):

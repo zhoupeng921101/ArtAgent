@@ -36,6 +36,7 @@
 - 独立审查回归先证明旧检查会接受未支持的顶层 metadata 字段，也无法发现活跃树其他路径中的第二个 `game-ui-art/SKILL.md`。
 - 终审回归证明重复 `interface`、`dependencies` 或 `policy` 顶层字段可绕过旧检查，并覆盖大小写变体 `skill.md`／`Skill.Md` 在大小写敏感文件系统上的遗漏。
 - B 关材料回归要求项目技能同时包含精确名称“审查框架”与“四-B 清单”。
+- 最终接口回归覆盖双引号／单引号／冒号前空格字段 key 的语义重复、未知与畸形缩进行、缩进 YAML 文档标记，以及三种包含 `$game-ui-art` 子串但不构成独立令牌的默认提示词。
 
 ### 3. 最小检查器实现
 
@@ -44,8 +45,10 @@
 - 三个历史运行时标记在代码和测试中都通过分段字符串构造，避免当前树自我命中。
 - 旧适配目录、活跃文本历史标记、技能内容和 UI 元数据都产生确定性错误。
 - 所有受检文本按 UTF-8 读取；解码错误会报告具体相对路径。
-- 元数据校验器不依赖 PyYAML；它先统计规范化顶层字段，拒绝任何重复的允许字段并要求 `interface` 恰好出现一次，再从唯一 `interface:` 区段读取 `display_name`、`short_description` 与 `default_prompt` 三个双引号单行字符串。
-- `short_description` 按 Python 字符数计算必须为 25–64；`default_prompt` 必须在该字段内包含 `$game-ui-art`。
+- 元数据校验器不依赖 PyYAML；它先将 plain、双引号、单引号及冒号前空格形式规范化为顶层字段名，拒绝任何重复的允许字段并要求 `interface` 恰好出现一次，再严格解析唯一 interface 区段。
+- interface 内每个非空非注释缩进行都必须解析为 `display_name`、`short_description` 或 `default_prompt`，三者规范化后各恰好一次且值为双引号单行字符串；重复、未知、畸形或缩进文档标记错误均报告相对路径与行号。
+- 顶层 `---` 与 `...` 仍合法；interface 解析遇到后续 `dependencies` 或 `policy` 顶层块即停止，不把其缩进内容误归为 interface 字段。
+- `short_description` 按 Python 字符数计算必须为 25–64；`default_prompt` 通过有边界正则匹配独立 `$game-ui-art`，前后 Unicode 字母数字、下划线或连字符都会使匹配失败。
 - `agents/openai.yaml` 的顶层字段逐行校验，只允许 `interface`、`dependencies` 和 `policy`；未支持字段错误同时指出字段名与元数据相对路径，不误伤缩进的 interface 字段。
 - `project_skill_entries(root: Path)` 枚举当前活跃树全部文件，使用 `casefold()` 同时识别 `skill.md` 文件名与 `game-ui-art` 父目录名的大小写变体，排除 `.git`、`.worktrees`、`.superpowers` 与 `__pycache__`；只有大小写与路径均精确匹配 `.agents/skills/game-ui-art/SKILL.md` 的入口合法。
 
