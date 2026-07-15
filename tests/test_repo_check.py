@@ -89,7 +89,7 @@ def make_clean_repo(root: Path) -> None:
     metadata.write_text(
         "interface:\n"
         "  display_name: \"塔罗方块 UI 美术\"\n"
-        "  short_description: \"制作、迭代并评审塔罗方块手游 UI 与牌面美术\"\n"
+        "  short_description: \"制作、迭代并评审塔罗方块手游 UI、塔罗牌面与方块美术\"\n"
         "  default_prompt: \"使用 $game-ui-art 制作或评审手游 UI 美术。\"\n",
         encoding="utf-8",
     )
@@ -250,6 +250,70 @@ class RepoCheckTests(unittest.TestCase):
             make_clean_repo(root)
             metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
             metadata.write_text("interface: {}\n", encoding="utf-8")
+            errors = check_repository(root)
+            self.assertTrue(any("Codex project skill metadata" in e for e in errors))
+
+    def test_project_skill_metadata_rejects_short_description_under_25_characters(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            metadata.write_text(
+                "interface:\n"
+                "  display_name: \"塔罗方块 UI 美术\"\n"
+                "  short_description: \"短描述\"\n"
+                "  default_prompt: \"使用 $game-ui-art 制作手游 UI 美术。\"\n",
+                encoding="utf-8",
+            )
+            errors = check_repository(root)
+            self.assertTrue(any("Codex project skill metadata" in e for e in errors))
+
+    def test_project_skill_metadata_rejects_short_description_over_64_characters(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            metadata.write_text(
+                "interface:\n"
+                "  display_name: \"塔罗方块 UI 美术\"\n"
+                f"  short_description: \"{'a' * 65}\"\n"
+                "  default_prompt: \"使用 $game-ui-art 制作手游 UI 美术。\"\n",
+                encoding="utf-8",
+            )
+            errors = check_repository(root)
+            self.assertTrue(any("Codex project skill metadata" in e for e in errors))
+
+    def test_project_skill_metadata_requires_double_quoted_interface_strings(self):
+        values = {
+            "display_name": "塔罗方块 UI 美术",
+            "short_description": "制作、迭代并评审塔罗方块手游 UI、塔罗牌面与方块美术",
+            "default_prompt": "使用 $game-ui-art 制作或评审手游 UI 美术。",
+        }
+        for unquoted_field in values:
+            with self.subTest(field=unquoted_field), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+                lines = ["interface:"]
+                for field, value in values.items():
+                    rendered = value if field == unquoted_field else f'"{value}"'
+                    lines.append(f"  {field}: {rendered}")
+                metadata.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                errors = check_repository(root)
+                self.assertTrue(any("Codex project skill metadata" in e for e in errors))
+
+    def test_project_skill_default_prompt_requires_skill_token(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            metadata.write_text(
+                "interface:\n"
+                "  display_name: \"塔罗方块 UI 美术\"\n"
+                "  short_description: \"制作、迭代并评审塔罗方块手游 UI、塔罗牌面与方块美术 $game-ui-art\"\n"
+                "  default_prompt: \"为塔罗方块项目制作手游 UI 美术。\"\n",
+                encoding="utf-8",
+            )
             errors = check_repository(root)
             self.assertTrue(any("Codex project skill metadata" in e for e in errors))
 

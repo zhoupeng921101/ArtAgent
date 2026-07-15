@@ -1,4 +1,4 @@
 interface:
   display_name: "塔罗方块 UI 美术"
-  short_description: "制作、迭代并评审塔罗方块手游 UI 与牌面美术"
+  short_description: "制作、迭代并评审塔罗方块手游 UI、塔罗牌面与方块美术"
   default_prompt: "使用 $game-ui-art 为塔罗方块项目制作或评审符合风格圣经的手游 UI 美术。"

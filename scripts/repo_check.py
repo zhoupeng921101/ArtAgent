@@ -48,6 +48,7 @@ LEGACY_ASSISTANT_MARKERS = (
 )
 TEXT_SUFFIXES = {".md", ".py", ".json", ".yaml", ".yml", ".html"}
 SKIP_SCAN_DIRS = {".git", ".worktrees", ".superpowers", "__pycache__"}
+SKILL_INTERFACE_FIELDS = ("display_name", "short_description", "default_prompt")
 REQUIRED_IGNORES = ("assets/时光公主/", "*.rar", ".superpowers/brainstorm/")
 CALIBRATED_FIELDS = (
     "palette",
@@ -183,6 +184,42 @@ def read_utf8_text(path: Path, root: Path, errors: list[str]) -> str | None:
         if error not in errors:
             errors.append(error)
         return None
+
+
+def parse_skill_interface_metadata(text: str) -> dict[str, str] | None:
+    lines = text.splitlines()
+    try:
+        interface_index = lines.index("interface:")
+    except ValueError:
+        return None
+
+    values: dict[str, str] = {}
+    for line in lines[interface_index + 1:]:
+        if line and not line[0].isspace():
+            break
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        field = next(
+            (name for name in SKILL_INTERFACE_FIELDS if stripped.startswith(f"{name}:")),
+            None,
+        )
+        if field is None:
+            continue
+        match = re.fullmatch(rf"  {re.escape(field)}: (\".*\")", line)
+        if match is None or field in values:
+            return None
+        try:
+            value = json.loads(match.group(1))
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(value, str):
+            return None
+        values[field] = value
+
+    if set(values) != set(SKILL_INTERFACE_FIELDS):
+        return None
+    return values
 
 
 def png_dimensions(path: Path) -> tuple[int, int]:
@@ -349,16 +386,18 @@ def check_repository(root: Path) -> list[str]:
     metadata_path = root / ".agents/skills/game-ui-art/agents/openai.yaml"
     if metadata_path.exists():
         metadata_text = read_utf8_text(metadata_path, root, errors)
-        required_metadata = (
-            "display_name:",
-            "short_description:",
-            "default_prompt:",
-            "$game-ui-art",
-        )
-        if metadata_text is not None and any(
-            token not in metadata_text for token in required_metadata
-        ):
-            errors.append("Codex project skill metadata is incomplete")
+        if metadata_text is not None:
+            metadata = parse_skill_interface_metadata(metadata_text)
+            if metadata is None:
+                errors.append("Codex project skill metadata is incomplete or invalid")
+            elif not 25 <= len(metadata["short_description"]) <= 64:
+                errors.append(
+                    "Codex project skill metadata short_description must be 25-64 characters"
+                )
+            elif "$game-ui-art" not in metadata["default_prompt"]:
+                errors.append(
+                    "Codex project skill metadata default_prompt must contain $game-ui-art"
+                )
 
     for doc in active_markdown(root):
         text = read_utf8_text(doc, root, errors)
