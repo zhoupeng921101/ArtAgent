@@ -180,7 +180,7 @@ def active_text_files(root: Path):
 
 def project_skill_entries(root: Path):
     for path in root.rglob("SKILL.md"):
-        if not path.is_file() or path.parent.name != "game-ui-art":
+        if not path.is_file() or path.parent.name.casefold() != "game-ui-art":
             continue
         relative = path.relative_to(root)
         if any(part in SKIP_SCAN_DIRS for part in relative.parts):
@@ -426,7 +426,7 @@ def check_repository(root: Path) -> list[str]:
 
     for skill_entry in project_skill_entries(root):
         relative = skill_entry.relative_to(root)
-        if relative != CANONICAL_PROJECT_SKILL:
+        if relative.as_posix() != CANONICAL_PROJECT_SKILL.as_posix():
             errors.append(f"duplicate project skill entry: {relative}")
 
     for source in active_text_files(root):

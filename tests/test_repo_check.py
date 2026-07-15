@@ -222,8 +222,9 @@ class RepoCheckTests(unittest.TestCase):
             root = Path(tmp)
             make_clean_repo(root)
             duplicate_paths = (
-                Path("vendor/game-ui-art/SKILL.md"),
+                Path("vendor/Game-UI-Art/SKILL.md"),
                 Path("tools/nested/game-ui-art/SKILL.md"),
+                Path("tools/GAME-UI-ART/SKILL.md"),
                 Path(".git-cache/game-ui-art/SKILL.md"),
             )
             for relative in duplicate_paths:
@@ -242,6 +243,24 @@ class RepoCheckTests(unittest.TestCase):
                         and expected_path in error
                         for error in errors
                     ))
+
+    def test_canonical_project_skill_path_requires_exact_casing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            canonical_dir = root / ".agents/skills/game-ui-art"
+            intermediate_dir = root / ".agents/skills/game-ui-art-case-temp"
+            variant_dir = root / ".agents/skills/Game-UI-Art"
+            canonical_dir.rename(intermediate_dir)
+            intermediate_dir.rename(variant_dir)
+
+            errors = check_repository(root)
+
+            expected_path = str(Path(".agents/skills/Game-UI-Art/SKILL.md"))
+            self.assertTrue(any(
+                "duplicate project skill entry" in error and expected_path in error
+                for error in errors
+            ))
 
     def test_project_skill_entries_in_exact_skip_directories_are_ignored(self):
         with tempfile.TemporaryDirectory() as tmp:

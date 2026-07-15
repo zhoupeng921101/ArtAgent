@@ -45,7 +45,7 @@
 - 元数据校验器不依赖 PyYAML；它只从 `interface:` 区段读取 `display_name`、`short_description` 与 `default_prompt` 三个双引号单行字符串。
 - `short_description` 按 Python 字符数计算必须为 25–64；`default_prompt` 必须在该字段内包含 `$game-ui-art`。
 - `agents/openai.yaml` 的顶层字段逐行校验，只允许 `interface`、`dependencies` 和 `policy`；未支持字段错误同时指出字段名与元数据相对路径，不误伤缩进的 interface 字段。
-- `project_skill_entries(root: Path)` 枚举当前活跃树中所有 `game-ui-art/SKILL.md`，排除 `.git`、`.worktrees`、`.superpowers` 与 `__pycache__`；只有 `.agents/skills/game-ui-art/SKILL.md` 是规范入口。
+- `project_skill_entries(root: Path)` 使用 `casefold()` 识别当前活跃树中所有 `game-ui-art/SKILL.md` 父目录大小写变体，排除 `.git`、`.worktrees`、`.superpowers` 与 `__pycache__`；只有大小写与路径均精确匹配 `.agents/skills/game-ui-art/SKILL.md` 的入口合法。
 
 ### 4. 当前树收敛
 

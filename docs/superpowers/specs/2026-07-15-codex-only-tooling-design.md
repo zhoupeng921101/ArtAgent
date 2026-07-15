@@ -10,7 +10,8 @@
 ## 2. 唯一入口与事实源
 
 - 项目技能唯一入口：`.agents/skills/game-ui-art/SKILL.md`。
-- 唯一性通过枚举当前活跃树中所有 `game-ui-art/SKILL.md` 确定，不依赖某个旧目录名。
+- 唯一性通过枚举当前活跃树中所有 `game-ui-art/SKILL.md` 确定，技能父目录名按大小写不敏感方式识别，不依赖某个旧目录名。
+- 规范入口只接受精确拼写 `.agents/skills/game-ui-art/SKILL.md`；任何路径或大小写变体均是重复入口。
 - 界面元数据：`.agents/skills/game-ui-art/agents/openai.yaml`。
 - 项目规则继续由 `AGENTS.md`、`docs/产品定义.md`、`docs/art-direction.md`、`docs/prompts.md`、`docs/review-framework.md`、`docs/技法库.md` 与 `docs/视觉元素库.md` 提供。
 - `.agents` 技能只负责把 Codex 能力接入上述事实源，不复制第二套产品或视觉规则。
