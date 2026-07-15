@@ -37,6 +37,7 @@
 - 终审回归证明重复 `interface`、`dependencies` 或 `policy` 顶层字段可绕过旧检查，并覆盖大小写变体 `skill.md`／`Skill.Md` 在大小写敏感文件系统上的遗漏。
 - B 关材料回归要求项目技能同时包含精确名称“审查框架”与“四-B 清单”。
 - 最终接口回归覆盖双引号／单引号／冒号前空格字段 key 的语义重复、未知与畸形缩进行、缩进 YAML 文档标记，以及三种包含 `$game-ui-art` 子串但不构成独立令牌的默认提示词。
+- 规范格式回归进一步覆盖 block scalar、Tab、单／四空格缩进、固定字段乱序、`...` 前置、重复 `---`、多文档、额外顶层／缩进行，并把先前接受的 quoted/spaced key 改为拒绝。
 
 ### 3. 最小检查器实现
 
@@ -45,11 +46,11 @@
 - 三个历史运行时标记在代码和测试中都通过分段字符串构造，避免当前树自我命中。
 - 旧适配目录、活跃文本历史标记、技能内容和 UI 元数据都产生确定性错误。
 - 所有受检文本按 UTF-8 读取；解码错误会报告具体相对路径。
-- 元数据校验器不依赖 PyYAML；它先将 plain、双引号、单引号及冒号前空格形式规范化为顶层字段名，拒绝任何重复的允许字段并要求 `interface` 恰好出现一次，再严格解析唯一 interface 区段。
-- interface 内每个非空非注释缩进行都必须解析为 `display_name`、`short_description` 或 `default_prompt`，三者规范化后各恰好一次且值为双引号单行字符串；重复、未知、畸形或缩进文档标记错误均报告相对路径与行号。
-- 顶层 `---` 与 `...` 仍合法；interface 解析遇到后续 `dependencies` 或 `policy` 顶层块即停止，不把其缩进内容误归为 interface 字段。
+- 元数据校验器不依赖 PyYAML，也不尝试通用 YAML key 规范化；它只接受 skill-creator 生成器的项目规范子集。
+- 校验器至多剥离一个精确首行 `---` 与一个精确末行 `...`，随后要求剩余内容恰好四行：plain `interface:`，以及两个空格缩进、固定顺序的 `display_name`、`short_description`、`default_prompt`。
+- 三字段值必须为可由 JSON 解码的双引号单行字符串；Tab、不一致缩进、quoted/spaced key、block scalar、空行、注释、多文档与任何额外内容都产生包含相对路径和原因的格式错误。
+- 本项目 `agents/openai.yaml` 不使用 `dependencies` 或 `policy`，出现任一字段即偏离规范四行格式并失败。
 - `short_description` 按 Python 字符数计算必须为 25–64；`default_prompt` 通过有边界正则匹配独立 `$game-ui-art`，前后 Unicode 字母数字、下划线或连字符都会使匹配失败。
-- `agents/openai.yaml` 的顶层字段逐行校验，只允许 `interface`、`dependencies` 和 `policy`；未支持字段错误同时指出字段名与元数据相对路径，不误伤缩进的 interface 字段。
 - `project_skill_entries(root: Path)` 枚举当前活跃树全部文件，使用 `casefold()` 同时识别 `skill.md` 文件名与 `game-ui-art` 父目录名的大小写变体，排除 `.git`、`.worktrees`、`.superpowers` 与 `__pycache__`；只有大小写与路径均精确匹配 `.agents/skills/game-ui-art/SKILL.md` 的入口合法。
 
 ### 4. 当前树收敛

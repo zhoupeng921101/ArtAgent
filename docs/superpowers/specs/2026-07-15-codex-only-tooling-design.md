@@ -29,11 +29,10 @@
 
 - Codex 技能与界面元数据文件必须存在。
 - 项目技能必须明确命名 Codex 与 gpt-image-2。
-- 界面元数据顶层只允许 `interface`、`dependencies` 与 `policy`，三者均不得重复；重复或未支持字段都必须报告字段名与相对路径。
-- `interface` 顶层 key 规范化 plain、双引号、单引号及冒号前空格后必须恰好出现一次；其区块内每个非空非注释缩进行都必须是可识别字段，不得静默跳过畸形、未知或重复字段。
-- `display_name`、`short_description` 与 `default_prompt` 字段 key 采用同一规范化规则并各恰好出现一次，值必须是双引号单行字符串；错误必须报告元数据相对路径与行号。
+- 界面元数据只接受 skill-creator 生成器的规范单文档格式：可选且最多一个首行 `---`、可选且最多一个末行 `...`，两者之间必须恰好四行，不允许空行、注释、多文档或任何额外内容。
+- 四行依次固定为 plain `interface:`、两个空格缩进的 `display_name`、`short_description`、`default_prompt`；字段不得乱序、重复、加引号或在冒号前留空格。
+- 三个字段值必须是双引号单行字符串；Tab、不一致缩进、block scalar、额外顶层或缩进行，以及本项目未使用的 `dependencies`／`policy` 均拒绝。格式错误必须报告元数据相对路径与明确原因。
 - `short_description` 长度为 25–64 字符；`default_prompt` 必须包含独立 `$game-ui-art` 令牌，令牌相邻字符不得为 Unicode 字母数字、下划线或连字符。
-- YAML 文档标记 `---` 与 `...` 只允许位于顶层；任何缩进文档标记均非法。
 - 当前活跃树中除规范入口外的任何 `game-ui-art/SKILL.md` 都是重复项目技能入口。
 - 项目技能必须以精确材料名列出 B 关的“审查框架”与“四-B 清单”。
 - 旧适配目录存在即失败。

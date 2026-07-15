@@ -147,6 +147,20 @@ def check_test_repository(root: Path) -> list[str]:
         return check_repository(root)
 
 
+def assert_canonical_metadata_rejected(
+    test_case: unittest.TestCase,
+    root: Path,
+) -> None:
+    expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
+    errors = check_repository(root)
+    test_case.assertTrue(any(
+        "Codex project skill metadata must use canonical format" in error
+        and expected_path in error
+        and ":" in error
+        for error in errors
+    ))
+
+
 def write_reference_manifest(root: Path) -> Path:
     references = []
     for number, filename in enumerate(TEST_REFERENCE_FILES, start=1):
@@ -383,12 +397,12 @@ class RepoCheckTests(unittest.TestCase):
 
     def test_project_skill_metadata_rejects_unsupported_top_level_field(self):
         cases = (
-            ('"model": "anything"', "model"),
-            ('model : "anything"', "model"),
-            ("'model': \"anything\"", "model"),
-            ('runtime: "anything"', "runtime"),
+            '"model": "anything"',
+            'model : "anything"',
+            "'model': \"anything\"",
+            'runtime: "anything"',
         )
-        for top_level_line, expected_field in cases:
+        for top_level_line in cases:
             with self.subTest(line=top_level_line), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 make_clean_repo(root)
@@ -397,14 +411,7 @@ class RepoCheckTests(unittest.TestCase):
                     metadata.read_text(encoding="utf-8") + top_level_line + "\n",
                     encoding="utf-8",
                 )
-                errors = check_repository(root)
-                expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
-                self.assertTrue(any(
-                    "unsupported Codex skill metadata field" in error
-                    and expected_field in error
-                    and expected_path in error
-                    for error in errors
-                ))
+                assert_canonical_metadata_rejected(self, root)
 
     def test_project_skill_metadata_rejects_malformed_top_level_structure(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -415,13 +422,7 @@ class RepoCheckTests(unittest.TestCase):
                 metadata.read_text(encoding="utf-8") + 'model "anything"\n',
                 encoding="utf-8",
             )
-            errors = check_repository(root)
-            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
-            self.assertTrue(any(
-                "invalid Codex skill metadata top-level structure" in error
-                and expected_path in error
-                for error in errors
-            ))
+            assert_canonical_metadata_rejected(self, root)
 
     def test_project_skill_metadata_rejects_duplicate_interface_blocks(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -436,17 +437,9 @@ class RepoCheckTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            errors = check_repository(root)
+            assert_canonical_metadata_rejected(self, root)
 
-            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
-            self.assertTrue(any(
-                "duplicate Codex skill metadata top-level field" in error
-                and "interface" in error
-                and expected_path in error
-                for error in errors
-            ))
-
-    def test_project_skill_metadata_rejects_other_duplicate_allowed_top_level_fields(self):
+    def test_project_skill_metadata_rejects_repeated_dependencies_or_policy(self):
         for field in ("dependencies", "policy"):
             with self.subTest(field=field), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
@@ -459,15 +452,7 @@ class RepoCheckTests(unittest.TestCase):
                     encoding="utf-8",
                 )
 
-                errors = check_repository(root)
-
-                expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
-                self.assertTrue(any(
-                    "duplicate Codex skill metadata top-level field" in error
-                    and field in error
-                    and expected_path in error
-                    for error in errors
-                ))
+                assert_canonical_metadata_rejected(self, root)
 
     def test_project_skill_metadata_rejects_semantically_duplicate_quoted_interface_field(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -480,16 +465,7 @@ class RepoCheckTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            errors = check_repository(root)
-
-            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
-            self.assertTrue(any(
-                "invalid Codex project skill interface field" in error
-                and "duplicate short_description" in error
-                and expected_path in error
-                and "line 5" in error
-                for error in errors
-            ))
+            assert_canonical_metadata_rejected(self, root)
 
     def test_project_skill_metadata_rejects_semantically_duplicate_spaced_interface_field(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -502,16 +478,7 @@ class RepoCheckTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            errors = check_repository(root)
-
-            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
-            self.assertTrue(any(
-                "invalid Codex project skill interface field" in error
-                and "duplicate default_prompt" in error
-                and expected_path in error
-                and "line 5" in error
-                for error in errors
-            ))
+            assert_canonical_metadata_rejected(self, root)
 
     def test_project_skill_metadata_rejects_semantically_duplicate_single_quoted_interface_field(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -524,16 +491,7 @@ class RepoCheckTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            errors = check_repository(root)
-
-            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
-            self.assertTrue(any(
-                "invalid Codex project skill interface field" in error
-                and "duplicate display_name" in error
-                and expected_path in error
-                and "line 5" in error
-                for error in errors
-            ))
+            assert_canonical_metadata_rejected(self, root)
 
     def test_project_skill_metadata_rejects_malformed_interface_line(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -545,16 +503,7 @@ class RepoCheckTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            errors = check_repository(root)
-
-            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
-            self.assertTrue(any(
-                "invalid Codex project skill interface field" in error
-                and "malformed field" in error
-                and expected_path in error
-                and "line 5" in error
-                for error in errors
-            ))
+            assert_canonical_metadata_rejected(self, root)
 
     def test_project_skill_metadata_rejects_unknown_interface_field(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -567,16 +516,7 @@ class RepoCheckTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            errors = check_repository(root)
-
-            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
-            self.assertTrue(any(
-                "invalid Codex project skill interface field" in error
-                and "unknown field unknown_field" in error
-                and expected_path in error
-                and "line 5" in error
-                for error in errors
-            ))
+            assert_canonical_metadata_rejected(self, root)
 
     def test_project_skill_metadata_rejects_indented_yaml_document_markers(self):
         for marker in ("...", "---"):
@@ -589,18 +529,117 @@ class RepoCheckTests(unittest.TestCase):
                     encoding="utf-8",
                 )
 
-                errors = check_repository(root)
+                assert_canonical_metadata_rejected(self, root)
 
-                expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
-                self.assertTrue(any(
-                    "invalid Codex project skill interface field" in error
-                    and "malformed field" in error
-                    and expected_path in error
-                    and "line 5" in error
-                    for error in errors
-                ))
+    def test_project_skill_metadata_rejects_block_scalars(self):
+        for scalar in ("|", ">"):
+            with self.subTest(scalar=scalar), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+                content = metadata.read_text(encoding="utf-8")
+                metadata.write_text(
+                    content
+                    + "dependencies:\n"
+                    + f"  script: {scalar}\n"
+                    + "    injected content\n",
+                    encoding="utf-8",
+                )
 
-    def test_project_skill_metadata_normalizes_interface_key_spelling(self):
+                assert_canonical_metadata_rejected(self, root)
+
+    def test_project_skill_metadata_rejects_tab_or_inconsistent_indentation(self):
+        replacements = (
+            '\tdisplay_name: "塔罗方块 UI 美术"',
+            ' display_name: "塔罗方块 UI 美术"',
+            '    display_name: "塔罗方块 UI 美术"',
+        )
+        canonical_line = '  display_name: "塔罗方块 UI 美术"'
+        for replacement in replacements:
+            with self.subTest(replacement=repr(replacement)), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+                metadata.write_text(
+                    metadata.read_text(encoding="utf-8").replace(
+                        canonical_line,
+                        replacement,
+                        1,
+                    ),
+                    encoding="utf-8",
+                )
+
+                assert_canonical_metadata_rejected(self, root)
+
+    def test_project_skill_metadata_rejects_out_of_order_or_repeated_document_markers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            content = metadata.read_text(encoding="utf-8")
+            invalid_documents = (
+                "...\n" + content,
+                "---\n---\n" + content,
+                "---\n" + content + "...\n---\n...\n",
+            )
+            for document in invalid_documents:
+                with self.subTest(document=document.splitlines()):
+                    metadata.write_text(document, encoding="utf-8")
+                    assert_canonical_metadata_rejected(self, root)
+
+    def test_project_skill_metadata_rejects_extra_top_level_or_indented_content(self):
+        extras = (
+            "dependencies:\n  package: \"example\"\n",
+            "policy:\n  network: \"restricted\"\n",
+            "  # extra indented content\n",
+            "\n  # blank and comment are not canonical\n",
+        )
+        for extra in extras:
+            with self.subTest(extra=extra.splitlines()), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+                metadata.write_text(
+                    metadata.read_text(encoding="utf-8") + extra,
+                    encoding="utf-8",
+                )
+
+                assert_canonical_metadata_rejected(self, root)
+
+    def test_project_skill_metadata_rejects_noncanonical_interface_field_keys(self):
+        replacements = (
+            ('  display_name:', '  "display_name":'),
+            ("  short_description:", "  'short_description' :"),
+            ("  default_prompt:", "  default_prompt :"),
+        )
+        for canonical, replacement in replacements:
+            with self.subTest(replacement=replacement), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+                metadata.write_text(
+                    metadata.read_text(encoding="utf-8").replace(
+                        canonical,
+                        replacement,
+                        1,
+                    ),
+                    encoding="utf-8",
+                )
+
+                assert_canonical_metadata_rejected(self, root)
+
+    def test_project_skill_metadata_rejects_reordered_interface_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            lines = metadata.read_text(encoding="utf-8").splitlines()
+            lines[1], lines[2] = lines[2], lines[1]
+            metadata.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+            assert_canonical_metadata_rejected(self, root)
+
+    def test_project_skill_metadata_rejects_noncanonical_interface_key_spelling(self):
         variants = ('"interface" :', "'interface' :", "interface :")
         for interface_line in variants:
             with self.subTest(interface_line=interface_line), tempfile.TemporaryDirectory() as tmp:
@@ -613,9 +652,9 @@ class RepoCheckTests(unittest.TestCase):
                     encoding="utf-8",
                 )
 
-                self.assertEqual([], check_test_repository(root))
+                assert_canonical_metadata_rejected(self, root)
 
-    def test_project_skill_metadata_counts_normalized_duplicate_interface_keys(self):
+    def test_project_skill_metadata_rejects_duplicate_noncanonical_interface_key(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             make_clean_repo(root)
@@ -627,17 +666,9 @@ class RepoCheckTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            errors = check_repository(root)
+            assert_canonical_metadata_rejected(self, root)
 
-            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
-            self.assertTrue(any(
-                "duplicate Codex skill metadata top-level field" in error
-                and "interface" in error
-                and expected_path in error
-                for error in errors
-            ))
-
-    def test_project_skill_metadata_does_not_parse_dependencies_or_policy_as_interface_fields(self):
+    def test_project_skill_metadata_rejects_dependencies_and_policy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             make_clean_repo(root)
@@ -651,16 +682,18 @@ class RepoCheckTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            self.assertEqual([], check_test_repository(root))
+            assert_canonical_metadata_rejected(self, root)
 
-    def test_project_skill_metadata_allows_yaml_document_markers(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            make_clean_repo(root)
-            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
-            content = metadata.read_text(encoding="utf-8")
-            metadata.write_text(f"---\n{content}...\n", encoding="utf-8")
-            self.assertEqual([], check_test_repository(root))
+    def test_project_skill_metadata_allows_only_optional_outer_document_markers(self):
+        marker_pairs = (("", ""), ("---\n", ""), ("", "...\n"), ("---\n", "...\n"))
+        for prefix, suffix in marker_pairs:
+            with self.subTest(prefix=prefix, suffix=suffix), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+                content = metadata.read_text(encoding="utf-8")
+                metadata.write_text(f"{prefix}{content}{suffix}", encoding="utf-8")
+                self.assertEqual([], check_test_repository(root))
 
     def test_project_skill_metadata_rejects_short_description_under_25_characters(self):
         with tempfile.TemporaryDirectory() as tmp:
