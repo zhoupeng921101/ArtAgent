@@ -909,6 +909,27 @@ class RepoCheckTests(unittest.TestCase):
             ))
             self.assertEqual(check_test_repository(root), [])
 
+    def test_reference_manifest_rejects_retired_generation_authorization_field(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            manifest_path = root / "assets/01-风格锚/参考图清单.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["references"][0]["generation_input_status"] = "approved"
+            manifest_path.write_text(
+                json.dumps(manifest, ensure_ascii=False),
+                encoding="utf-8",
+            )
+
+            errors = check_test_repository(root)
+
+            self.assertTrue(any(
+                "retired generation authorization field in "
+                "assets/01-风格锚/参考图清单.json: generation_input_status"
+                in error
+                for error in errors
+            ))
+
     def test_synced_file_and_manifest_fingerprint_deviation_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -1017,6 +1038,66 @@ class RepoCheckTests(unittest.TestCase):
                     in error
                     for error in errors
                 ))
+
+    def test_retired_generation_authorization_marker_is_reported_in_project_skill(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            skill_path = root / ".agents/skills/game-ui-art/SKILL.md"
+            marker = "无可挂载生成输入"
+            skill_path.write_text(
+                skill_path.read_text(encoding="utf-8") + marker + "\n",
+                encoding="utf-8",
+            )
+
+            errors = check_test_repository(root)
+
+            self.assertTrue(any(
+                "retired generation authorization marker in "
+                f".agents/skills/game-ui-art/SKILL.md: {marker}"
+                in error
+                for error in errors
+            ))
+
+    def test_generation_reference_approval_gate_synonyms_are_reported(self):
+        phrases = ("已批准参考图", "获准参考图", "approved references")
+        for phrase in phrases:
+            with self.subTest(phrase=phrase), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                (root / "docs/prompts.md").write_text(phrase + "\n", encoding="utf-8")
+
+                errors = check_test_repository(root)
+
+                self.assertTrue(any(
+                    f"generation reference approval gate in docs/prompts.md: {phrase}"
+                    in error
+                    for error in errors
+                ))
+
+    def test_current_final_art_terms_are_not_generation_approval_gates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            (root / "docs/prompts.md").write_text(
+                "从当前定稿结构稿开始；每次修复从当前定稿原图开始。\n",
+                encoding="utf-8",
+            )
+
+            self.assertEqual([], check_test_repository(root))
+
+    def test_product_approval_followed_by_reference_need_is_not_generation_gate(self):
+        phrases = (
+            "本版产品依据已获批准，视觉参数仍需新参考图、样板实测和外审认证。",
+            "The product direction is approved, references are still needed.",
+        )
+        for phrase in phrases:
+            with self.subTest(phrase=phrase), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                (root / "docs/prompts.md").write_text(phrase + "\n", encoding="utf-8")
+
+                self.assertEqual([], check_test_repository(root))
 
 
 if __name__ == "__main__":

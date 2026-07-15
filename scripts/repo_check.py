@@ -163,6 +163,11 @@ REMOVED_GENERATION_AUTHORIZATION_MARKERS: tuple[str, ...] = (
     "作为生成输入的授权",
     "获批局部参考",
 )
+RETIRED_REFERENCE_FIELDS: tuple[str, ...] = ("generation_input_status",)
+GENERATION_REFERENCE_APPROVAL_GATE_RES = (
+    re.compile(r"(?:已批准|获准|获批)[^，,。！？；;：:\n]{0,16}参考图"),
+    re.compile(r"\bapproved\b[^,.!?;:\n]{0,48}\breferences?\b", re.IGNORECASE),
+)
 
 
 def active_markdown(root: Path):
@@ -170,7 +175,12 @@ def active_markdown(root: Path):
     docs = [p for p in (root / "docs").glob("*.md")]
     style = [p for p in (root / "assets/01-风格锚").glob("*.md")]
     specs = [p for p in (root / "assets/规格单").glob("*.md")]
-    return [p for p in direct + docs + style + specs + [root / "assets/台账.md"] if p.exists()]
+    project_skill = root / CANONICAL_PROJECT_SKILL
+    return [
+        p
+        for p in direct + docs + style + specs + [root / "assets/台账.md", project_skill]
+        if p.exists()
+    ]
 
 
 def active_text_files(root: Path):
@@ -292,6 +302,12 @@ def check_reference_manifest(root: Path, errors: list[str]) -> None:
             errors.append(f"invalid reference entry at index {index}: expected object")
             continue
         label = reference.get("id", f"index {index}")
+        for field in RETIRED_REFERENCE_FIELDS:
+            if field in reference:
+                errors.append(
+                    "retired generation authorization field in "
+                    f"{REFERENCE_MANIFEST}: {field} ({label})"
+                )
         missing = [field for field in REFERENCE_FIELDS if field not in reference]
         for field in missing:
             errors.append(f"missing reference field: {field} ({label})")
@@ -453,6 +469,12 @@ def check_repository(root: Path) -> list[str]:
                 errors.append(
                     "retired generation authorization marker in "
                     f"{rel_doc.as_posix()}: {marker}"
+                )
+        for pattern in GENERATION_REFERENCE_APPROVAL_GATE_RES:
+            for match in pattern.finditer(text):
+                errors.append(
+                    "generation reference approval gate in "
+                    f"{rel_doc.as_posix()}: {match.group(0)}"
                 )
         for term in LEGACY_TERMS:
             found = (

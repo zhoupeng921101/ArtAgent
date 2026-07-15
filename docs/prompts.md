@@ -14,17 +14,17 @@
 
 ## T0 · 暂定风格锚提取
 
-用途：从获准参考图中提取可验证的共同规律，不直接生产成品。
+用途：从与当前任务相关的项目参考图中提取可验证的共同规律，不直接生产成品。
 
 ```text
-Study the attached approved references as a set. Produce one neutral presentation board showing only reproducible visual attributes: palette roles, edge treatment, corner language, material response, lighting direction, shadow length, ornament density and illustration/UI separation. Keep equal sample sizes and a clean grid.
+Study the attached task-relevant project references as a set. Produce one neutral presentation board showing only reproducible visual attributes: palette roles, edge treatment, corner language, material response, lighting direction, shadow length, ornament density and illustration/UI separation. Keep equal sample sizes and a clean grid.
 Geometry: orthographic samples, no perspective distortion, no product screen mockup, no card text.
 NOT: no copied logos or characters, no invented occult sigils, no neon, no pure-black outlines, no gothic horror, no unsupported numeric measurements, no style mixing beyond the references.
 ```
 
 ## T1 · 干净线稿／结构稿
 
-用途：先验证轮廓、比例、层级和安全区；只挂已批准线稿类参考。
+用途：先验证轮廓、比例、层级和安全区；只选择与当前资产相关的线稿类图片。
 
 ```text
 Create clean production structure art for [asset], using confident single-weight warm-gray lines on pure white. Show all required layers and safe zones clearly; keep decorative detail subordinate to function.
@@ -34,10 +34,10 @@ NOT: no color rendering, no texture, no gradients, no shadows, no sketchy duplic
 
 ## T2 · 参考图主导上色
 
-用途：在结构批准后按同套系样板上色。
+用途：从当前定稿结构稿开始，按同套系样板上色。
 
 ```text
-Color the attached approved structure art for [asset], led by the attached approved same-family style references. Preserve the exact silhouette, proportions, safe zones and layer boundaries. Use a soft upper-left key light, restrained warm highlights, short contact shadows and the declared palette roles.
+Color the attached current finalized structure art for [asset], led by the attached task-relevant same-family style references. Preserve the exact silhouette, proportions, safe zones and layer boundaries. Use a soft upper-left key light, restrained warm highlights, short contact shadows and the declared palette roles.
 Geometry: exact [aspect/canvas], no silhouette growth, no shifted controls, no cropped edges, preserve all placement geometry.
 NOT: no redesign, no extra ornaments, no plastic 3D treatment on hand-painted card art, no pure-black outlines, no neon, no high-saturation purple field, no text, no watermark.
 ```
@@ -77,7 +77,7 @@ NOT: no star texture, constellation line or rune crossing grid cells; no change 
 用途：统一框体内的单张 Major Arcana 插画。
 
 ```text
-Create a hand-painted 2D Major Arcana illustration for [card], led by the attached approved card-art references. Preserve the essential Rider–Waite–Smith recognition symbols listed in the specification, redrawn with gentle, healing, non-horror emotion. Use atmospheric depth and elegant simplified shapes, not plastic 3D cartoon rendering.
+Create a hand-painted 2D Major Arcana illustration for [card], led by the attached task-relevant same-family card-art references. Preserve the essential Rider–Waite–Smith recognition symbols listed in the specification, redrawn with gentle, healing, non-horror emotion. Use atmospheric depth and elegant simplified shapes, not plastic 3D cartoon rendering.
 Geometry: exact portrait 2:3 card ratio, fixed unified frame, consistent character scale, protected blank title safe zone at the bottom, critical face/hands/symbols outside trim and shard seams, no crop.
 NOT: no generated card title, letters or numerals; no photoreal face, no anime exaggeration, no gothic horror, no gore, no explicit religious emblem, no neon occult sigil, no black outline, no copied competitor composition, no watermark.
 ```
@@ -87,17 +87,17 @@ NOT: no generated card title, letters or numerals; no photoreal face, no anime e
 用途：覆盖牌面的确定性 12–16 节点修复层。
 
 ```text
-Create a separate restoration-overlay design for the attached approved card frame: 12–16 irregular crystal facets with sparse constellation-like seam lines. Unrestored pieces read as low-value translucent violet veils; restored pieces become clear with restrained cream-gold edge light. The full illustration must remain increasingly legible as nodes clear.
+Create a separate restoration-overlay design for the attached current finalized card frame: 12–16 irregular crystal facets with sparse constellation-like seam lines. Unrestored pieces read as low-value translucent violet veils; restored pieces become clear with restrained cream-gold edge light. The full illustration must remain increasingly legible as nodes clear.
 Geometry: overlay matches the exact 2:3 inner-card bounds, seams meet cleanly, no classic jigsaw knobs, no tiny slivers, no seam through the face, both hands or the primary recognition symbol; provide a clean mask-oriented front view.
 NOT: no puzzle-piece tabs, no broken-glass violence, no thick black cracks, no random shard count, no extra card frame, no title text, no neon glow, no particles covering the artwork, no perspective.
 ```
 
-## T8 · 从当前批准原图做单点修复
+## T8 · 从当前定稿原图做单点修复
 
-用途：只改一个明确问题；每次重新挂当前批准原图，禁止以上一轮输出继续编辑。
+用途：只改一个明确问题；每次重新挂当前定稿原图，禁止以上一轮输出继续编辑。
 
 ```text
-Edit the attached CURRENT APPROVED ORIGINAL of [asset]. Make exactly one change: [single target change] in [precise region]. Match the original edge, palette, light and material perfectly.
+Edit the attached CURRENT FINAL ORIGINAL of [asset]. Make exactly one change: [single target change] in [precise region]. Match the original edge, palette, light and material perfectly.
 Preserve list: preserve canvas size and aspect; preserve every pixel outside the target region as closely as possible; preserve silhouette, layout, safe zones, typography blanks, character identity, hands/face unless targeted, palette roles, upper-left lighting, shadow length, ornament density and all interaction geometry.
 Geometry: target boundary [description], no crop, no scale shift, no perspective shift, no moved controls.
 NOT: no global restyle, no added decoration, no text generation, no sharpening halo, no blur accumulation, no color cast, no changes outside the target, no chain-edit source.
