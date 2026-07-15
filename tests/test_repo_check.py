@@ -36,6 +36,9 @@ REQUIRED_DIRS = (
     "docs/研究归档",
 )
 TEST_HERO_SPEC_CONTENT = {
+    "assets/规格单/愚者牌面-规格.md": (
+        "FOOL-RWS-01 FOOL-JWS-01 FOOL-COMP-01 T1 唯一挂载 T2/T6\n"
+    ),
     "assets/规格单/首页卡牌模块-规格.md": (
         "TP-UI-01 TP-UI-02 TP-UI-04 生成参考 不复制人物、入口或页面结构\n"
     ),
@@ -1075,6 +1078,22 @@ class RepoCheckTests(unittest.TestCase):
             self.assertTrue(any(
                 "controlled Hero spec requirement missing in assets/规格单/结算修复面板-规格.md: TP-UI-06"
                 in error
+                for error in errors
+            ))
+
+    def test_fool_spec_missing_reference_routing_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            spec_path = root / "assets/规格单/愚者牌面-规格.md"
+            spec_path.write_text(
+                spec_path.read_text(encoding="utf-8").replace("FOOL-COMP-01", ""),
+                encoding="utf-8",
+            )
+            errors = check_test_repository(root)
+            self.assertTrue(any(
+                "controlled Hero spec requirement missing" in error
+                and "FOOL-COMP-01" in error
                 for error in errors
             ))
 

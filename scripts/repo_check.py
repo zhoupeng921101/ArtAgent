@@ -136,6 +136,14 @@ FIXED_REFERENCE_METADATA = {
     "rights_status": "第三方版权素材；来源与权利状态仅作记录，不控制是否可作为生成输入。",
 }
 CONTROLLED_HERO_SPEC_REQUIREMENTS = {
+    "assets/规格单/愚者牌面-规格.md": (
+        "FOOL-RWS-01",
+        "FOOL-JWS-01",
+        "FOOL-COMP-01",
+        "T1",
+        "唯一挂载",
+        "T2/T6",
+    ),
     "assets/规格单/首页卡牌模块-规格.md": (
         "TP-UI-01",
         "TP-UI-02",
