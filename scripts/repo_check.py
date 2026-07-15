@@ -266,7 +266,7 @@ def skill_metadata_top_level_issues(
             not line.strip()
             or line[0].isspace()
             or line.startswith("#")
-            or line == "---"
+            or line.strip() in {"---", "..."}
         ):
             continue
         field = parse_skill_metadata_top_level_key(line)

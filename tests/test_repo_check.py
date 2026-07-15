@@ -340,6 +340,15 @@ class RepoCheckTests(unittest.TestCase):
                 for error in errors
             ))
 
+    def test_project_skill_metadata_allows_yaml_document_markers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            content = metadata.read_text(encoding="utf-8")
+            metadata.write_text(f"---\n{content}...\n", encoding="utf-8")
+            self.assertEqual([], check_test_repository(root))
+
     def test_project_skill_metadata_rejects_short_description_under_25_characters(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
