@@ -58,7 +58,7 @@ PAGE = """<!DOCTYPE html>
 </style>
 </head>
 <body>
-<h1>{title} · {count} 张候选（点击放大，告诉 Claude "要第 N 张"）</h1>
+<h1>{title} · {count} 张候选（点击放大，告诉 Codex "要第 N 张"）</h1>
 <div class="grid">
 {cards}
 </div>
