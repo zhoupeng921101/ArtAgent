@@ -130,6 +130,19 @@
       "approved_use": ["T1 愚者线稿的站位、12% 牌名区、5% 安全边距、迎光动线与星晶避让空间。"],
       "forbidden_use": ["不得视为候选牌面、成品线稿或上色风格参考。"],
       "rights_status": "项目自有生产导引。"
+    },
+    {
+      "id": "FOOL-COMP-02",
+      "path": "assets/00-参考图/画风/愚者-迎光停步-结构导引-v2.png",
+      "sha256": "ddbe9ab92a90d54712c2a8d35faea31b22bd1ca560d51796f75ddcc593bc91cf",
+      "width": 1024,
+      "height": 1536,
+      "source": "项目自有结构导引；依据用户在 2026-07-16 批准的愚者结构导引 v2 绘制。",
+      "approved_by": "用户",
+      "approved_on": "2026-07-16",
+      "approved_use": ["T1 愚者线稿的唯一阻塞性结构挂载，用于人物尺度、落位、标题安全区与构图层级。"],
+      "forbidden_use": ["不得视为成品美术、成品线稿或上色风格参考。"],
+      "rights_status": "项目自有生产导引。"
     }
   ]
 }

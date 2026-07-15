@@ -140,8 +140,10 @@ CONTROLLED_HERO_SPEC_REQUIREMENTS = {
         "FOOL-RWS-01",
         "FOOL-JWS-01",
         "FOOL-COMP-01",
+        "FOOL-COMP-02",
         "T1",
         "唯一挂载",
+        "归档",
         "T2/T6",
     ),
     "assets/规格单/首页卡牌模块-规格.md": (
