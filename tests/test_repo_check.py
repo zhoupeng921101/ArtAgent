@@ -190,6 +190,33 @@ def write_reference_manifest(root: Path) -> Path:
     return manifest_path
 
 
+def append_project_reference(root: Path, reference_id: str = "FOOL-TEST-01") -> Path:
+    image_rel = "assets/00-参考图/画风/fool-test.png"
+    image_path = root / image_rel
+    image_path.parent.mkdir(parents=True, exist_ok=True)
+    image_path.write_bytes(TEST_IMAGE_BYTES)
+    manifest_path = root / "assets/01-风格锚/参考图清单.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["references"].append({
+        "id": reference_id,
+        "path": image_rel,
+        "sha256": TEST_IMAGE_SHA256,
+        "width": 2,
+        "height": 3,
+        "source": "https://example.invalid/public-domain-source",
+        "approved_by": "用户",
+        "approved_on": "2026-07-15",
+        "approved_use": ["愚者牌面符号与结构参考。"],
+        "forbidden_use": ["不得复制完整构图或人物造型。"],
+        "rights_status": "公共领域；来源页已登记。",
+    })
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return manifest_path
+
+
 class RepoCheckTests(unittest.TestCase):
     def test_clean_repository_passes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -831,6 +858,44 @@ class RepoCheckTests(unittest.TestCase):
             root = Path(tmp)
             make_clean_repo(root)
             self.assertEqual([], check_test_repository(root))
+
+    def test_valid_project_reference_after_canonical_ui_set_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            append_project_reference(root)
+            self.assertEqual([], check_test_repository(root))
+
+    def test_project_reference_duplicate_id_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            append_project_reference(root, "TP-UI-01")
+            errors = check_test_repository(root)
+            self.assertTrue(any("duplicate reference ID" in error for error in errors))
+
+    def test_project_reference_hash_mismatch_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            manifest_path = append_project_reference(root)
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["references"][-1]["sha256"] = "0" * 64
+            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            errors = check_test_repository(root)
+            self.assertTrue(any("reference hash mismatch" in error for error in errors))
+
+    def test_project_reference_metadata_must_be_non_empty_strings(self):
+        for field in ("source", "approved_by", "approved_on", "rights_status"):
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                manifest_path = append_project_reference(root)
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                manifest["references"][-1][field] = ""
+                manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+                errors = check_test_repository(root)
+                self.assertTrue(any(f"invalid reference metadata: {field}" in error for error in errors))
 
     def test_reference_manifest_missing_required_identity_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:

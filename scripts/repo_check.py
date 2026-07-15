@@ -291,8 +291,15 @@ def check_reference_manifest(root: Path, errors: list[str]) -> None:
         else (None, None)
         for reference in manifest["references"]
     )
-    if actual_identities != EXPECTED_REFERENCE_IDENTITIES:
-        errors.append("reference identity/path mismatch: expected TP-UI-01 through TP-UI-07 in canonical order")
+    canonical_count = len(EXPECTED_REFERENCE_IDENTITIES)
+    if (
+        len(actual_identities) < canonical_count
+        or actual_identities[:canonical_count] != EXPECTED_REFERENCE_IDENTITIES
+    ):
+        errors.append(
+            "reference identity/path mismatch: expected TP-UI-01 through "
+            "TP-UI-07 as the canonical prefix"
+        )
 
     canonical_by_id = {spec[0]: spec for spec in EXPECTED_REFERENCES}
     seen_ids: set[str] = set()
@@ -349,9 +356,15 @@ def check_reference_manifest(root: Path, errors: list[str]) -> None:
                     f"expected {canonical_width}x{canonical_height}, got {width}x{height}"
                 )
 
-        for field, expected in FIXED_REFERENCE_METADATA.items():
-            if reference[field] != expected:
-                errors.append(f"fixed reference metadata mismatch: {field} ({label})")
+        if canonical is not None:
+            for field, expected in FIXED_REFERENCE_METADATA.items():
+                if reference[field] != expected:
+                    errors.append(f"fixed reference metadata mismatch: {field} ({label})")
+        else:
+            for field in ("source", "approved_by", "approved_on", "rights_status"):
+                value = reference[field]
+                if not isinstance(value, str) or not value.strip():
+                    errors.append(f"invalid reference metadata: {field} ({label})")
         for field in ("approved_use", "forbidden_use"):
             values = reference[field]
             if (
