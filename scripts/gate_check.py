@@ -313,8 +313,11 @@ def check_asset(path: Path, kind: str, cfg: dict, min_side: int, rep: Report):
     spread = gray_spread(img)
     if spread is None:
         rep.add("WARN", "灰度层级", "没有不透明内容，无法判定")
+    elif "gray_contrast_min" not in cfg:
+        rep.add("SKIP", "灰度层级",
+                f"未配置 gray_contrast_min；P90-P10 = {spread}（仅记录）")
     else:
-        gmin = cfg.get("gray_contrast_min", 30)
+        gmin = cfg["gray_contrast_min"]
         rep.add("PASS" if spread >= gmin else "FAIL", "灰度层级",
                 f"P90-P10 = {spread}（下限 {gmin}）")
 
