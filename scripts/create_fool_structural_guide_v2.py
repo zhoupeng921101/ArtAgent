@@ -112,7 +112,7 @@ def _draw_figure(draw: ImageDraw.ImageDraw) -> None:
     )
 
 
-def _draw_dog_and_cliff(draw: ImageDraw.ImageDraw) -> None:
+def _draw_dog(draw: ImageDraw.ImageDraw) -> None:
     # Separate dog silhouette contained by DOG_BOUNDS.
     draw.polygon(
         (
@@ -140,6 +140,8 @@ def _draw_dog_and_cliff(draw: ImageDraw.ImageDraw) -> None:
     draw.line((848, 1233, 840, 1257), fill=_STRUCTURE, width=5)
     draw.line((904, 1238, 912, 1257), fill=_STRUCTURE, width=5)
 
+
+def _draw_cliff(draw: ImageDraw.ImageDraw) -> None:
     # A broad lower-half cliff with its last line above TITLE_TOP.
     draw.line(
         ((74, 1120), (210, 1092), (359, 1118), (520, 1082), (681, 1114), (792, 1088)),
@@ -149,7 +151,7 @@ def _draw_dog_and_cliff(draw: ImageDraw.ImageDraw) -> None:
     )
     draw.line(
         ((74, 1120), (103, 1202), (90, 1284), (217, 1331), (394, 1312),
-         (548, 1338), (706, 1307), (858, 1334), (950, 1302)),
+         (548, 1336), (706, 1307), (858, 1334), (950, 1302)),
         fill=_STRUCTURE,
         width=5,
         joint="curve",
@@ -164,7 +166,8 @@ def render_guide(output: Path) -> None:
     _draw_frame(draw)
     _draw_light_and_mountains(draw)
     _draw_figure(draw)
-    _draw_dog_and_cliff(draw)
+    _draw_dog(draw)
+    _draw_cliff(draw)
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     image.save(output, format="PNG")
