@@ -221,18 +221,46 @@ class RepoCheckTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             make_clean_repo(root)
-            duplicate = root / "vendor/game-ui-art/SKILL.md"
-            duplicate.parent.mkdir(parents=True, exist_ok=True)
-            duplicate.write_text(
-                "---\nname: game-ui-art\ndescription: duplicate\n---\n",
-                encoding="utf-8",
+            duplicate_paths = (
+                Path("vendor/game-ui-art/SKILL.md"),
+                Path("tools/nested/game-ui-art/SKILL.md"),
+                Path(".git-cache/game-ui-art/SKILL.md"),
             )
+            for relative in duplicate_paths:
+                duplicate = root / relative
+                duplicate.parent.mkdir(parents=True, exist_ok=True)
+                duplicate.write_text(
+                    "---\nname: game-ui-art\ndescription: duplicate\n---\n",
+                    encoding="utf-8",
+                )
             errors = check_repository(root)
-            expected_path = str(Path("vendor/game-ui-art/SKILL.md"))
-            self.assertTrue(any(
-                "duplicate project skill entry" in error and expected_path in error
-                for error in errors
-            ))
+            for relative in duplicate_paths:
+                with self.subTest(path=relative):
+                    expected_path = str(relative)
+                    self.assertTrue(any(
+                        "duplicate project skill entry" in error
+                        and expected_path in error
+                        for error in errors
+                    ))
+
+    def test_project_skill_entries_in_exact_skip_directories_are_ignored(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            ignored_paths = (
+                Path(".git/game-ui-art/SKILL.md"),
+                Path(".worktrees/game-ui-art/SKILL.md"),
+                Path(".superpowers/game-ui-art/SKILL.md"),
+                Path("__pycache__/game-ui-art/SKILL.md"),
+            )
+            for relative in ignored_paths:
+                ignored = root / relative
+                ignored.parent.mkdir(parents=True, exist_ok=True)
+                ignored.write_text(
+                    "---\nname: game-ui-art\ndescription: ignored\n---\n",
+                    encoding="utf-8",
+                )
+            self.assertEqual([], check_test_repository(root))
 
     def test_legacy_agent_marker_in_source_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -271,19 +299,43 @@ class RepoCheckTests(unittest.TestCase):
             self.assertTrue(any("Codex project skill metadata" in e for e in errors))
 
     def test_project_skill_metadata_rejects_unsupported_top_level_field(self):
+        cases = (
+            ('"model": "anything"', "model"),
+            ('model : "anything"', "model"),
+            ("'model': \"anything\"", "model"),
+            ('runtime: "anything"', "runtime"),
+        )
+        for top_level_line, expected_field in cases:
+            with self.subTest(line=top_level_line), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+                metadata.write_text(
+                    metadata.read_text(encoding="utf-8") + top_level_line + "\n",
+                    encoding="utf-8",
+                )
+                errors = check_repository(root)
+                expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
+                self.assertTrue(any(
+                    "unsupported Codex skill metadata field" in error
+                    and expected_field in error
+                    and expected_path in error
+                    for error in errors
+                ))
+
+    def test_project_skill_metadata_rejects_malformed_top_level_structure(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             make_clean_repo(root)
             metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
             metadata.write_text(
-                metadata.read_text(encoding="utf-8") + 'model: "anything"\n',
+                metadata.read_text(encoding="utf-8") + 'model "anything"\n',
                 encoding="utf-8",
             )
             errors = check_repository(root)
             expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
             self.assertTrue(any(
-                "unsupported Codex skill metadata field" in error
-                and "model" in error
+                "invalid Codex skill metadata top-level structure" in error
                 and expected_path in error
                 for error in errors
             ))

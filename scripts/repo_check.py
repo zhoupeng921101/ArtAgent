@@ -234,21 +234,51 @@ def parse_skill_interface_metadata(text: str) -> dict[str, str] | None:
     return values
 
 
-def unsupported_skill_metadata_fields(text: str) -> list[str]:
+def parse_skill_metadata_top_level_key(line: str) -> str | None:
+    double_quoted = re.fullmatch(
+        r'("(?:[^"\\]|\\.)*")\s*:(?:\s.*)?',
+        line,
+    )
+    if double_quoted is not None:
+        try:
+            key = json.loads(double_quoted.group(1))
+        except json.JSONDecodeError:
+            return None
+        return key if isinstance(key, str) else None
+
+    single_quoted = re.fullmatch(r"'((?:[^']|'')*)'\s*:(?:\s.*)?", line)
+    if single_quoted is not None:
+        return single_quoted.group(1).replace("''", "'")
+
+    plain = re.fullmatch(r"([^'\"\s:#][^:#]*?)\s*:(?:\s.*)?", line)
+    if plain is not None:
+        return plain.group(1).strip()
+    return None
+
+
+def skill_metadata_top_level_issues(
+    text: str,
+) -> tuple[list[str], list[tuple[int, str]]]:
     unsupported: list[str] = []
-    for line in text.splitlines():
-        if not line or line[0].isspace() or line.lstrip().startswith("#"):
+    malformed: list[tuple[int, str]] = []
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        if (
+            not line.strip()
+            or line[0].isspace()
+            or line.startswith("#")
+            or line == "---"
+        ):
             continue
-        match = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_-]*):(?:\s.*)?", line)
-        if match is None:
+        field = parse_skill_metadata_top_level_key(line)
+        if field is None:
+            malformed.append((line_number, line))
             continue
-        field = match.group(1)
         if (
             field not in ALLOWED_SKILL_METADATA_TOP_LEVEL_FIELDS
             and field not in unsupported
         ):
             unsupported.append(field)
-    return unsupported
+    return unsupported, malformed
 
 
 def png_dimensions(path: Path) -> tuple[int, int]:
@@ -421,10 +451,18 @@ def check_repository(root: Path) -> list[str]:
     if metadata_path.exists():
         metadata_text = read_utf8_text(metadata_path, root, errors)
         if metadata_text is not None:
-            for field in unsupported_skill_metadata_fields(metadata_text):
+            unsupported_fields, malformed_lines = skill_metadata_top_level_issues(
+                metadata_text
+            )
+            for field in unsupported_fields:
                 errors.append(
                     "unsupported Codex skill metadata field "
                     f"in {metadata_path.relative_to(root)}: {field}"
+                )
+            for line_number, line in malformed_lines:
+                errors.append(
+                    "invalid Codex skill metadata top-level structure "
+                    f"in {metadata_path.relative_to(root)} at line {line_number}: {line}"
                 )
             metadata = parse_skill_interface_metadata(metadata_text)
             if metadata is None:
