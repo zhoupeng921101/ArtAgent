@@ -76,7 +76,6 @@ REFERENCE_FIELDS = (
     "approved_use",
     "forbidden_use",
     "rights_status",
-    "generation_input_status",
 )
 EXPECTED_REFERENCES = (
     (
@@ -134,32 +133,41 @@ FIXED_REFERENCE_METADATA = {
     "source": "用户提供的本地《时光公主》截图；原始 URL 未登记。",
     "approved_by": "用户",
     "approved_on": "2026-07-15",
-    "rights_status": "第三方版权素材；仅限内部美术研究与审查；未取得再分发或作为生成输入的授权。",
-    "generation_input_status": "raw-fullscreen-forbidden",
+    "rights_status": "第三方版权素材；来源与权利状态仅作记录，不控制是否可作为生成输入。",
 }
 CONTROLLED_HERO_SPEC_REQUIREMENTS = {
     "assets/规格单/首页卡牌模块-规格.md": (
         "TP-UI-01",
         "TP-UI-02",
         "TP-UI-04",
-        "审查证据",
-        "raw-fullscreen-forbidden",
-        "不得直接挂载到生成或编辑请求",
+        "生成参考",
     ),
     "assets/规格单/基础棋盘套件-规格.md": (
         "TP-UI-07",
-        "审查证据",
-        "raw-fullscreen-forbidden",
-        "不得直接挂载到生成或编辑请求",
+        "生成参考",
     ),
     "assets/规格单/结算修复面板-规格.md": (
         "TP-UI-05",
         "TP-UI-06",
-        "审查证据",
-        "raw-fullscreen-forbidden",
-        "不得直接挂载到生成或编辑请求",
+        "生成参考",
     ),
 }
+REMOVED_GENERATION_AUTHORIZATION_MARKERS: tuple[str, ...] = (
+    "generation_input_status",
+    "raw-fullscreen-forbidden",
+    "不得直接挂载到生成或编辑请求",
+    "不得作为生成输入",
+    "生成输入隔离",
+    "只能挂自产定稿锚",
+    "无可挂载生成输入",
+    "作为生成输入的授权",
+    "获批局部参考",
+)
+RETIRED_REFERENCE_FIELDS: tuple[str, ...] = ("generation_input_status",)
+GENERATION_REFERENCE_APPROVAL_GATE_RES = (
+    re.compile(r"(?:已批准|获准|获批)[^，,。！？；;：:\n]{0,16}参考图"),
+    re.compile(r"\bapproved\b[^,.!?;:\n]{0,48}\breferences?\b", re.IGNORECASE),
+)
 
 
 def active_markdown(root: Path):
@@ -167,7 +175,12 @@ def active_markdown(root: Path):
     docs = [p for p in (root / "docs").glob("*.md")]
     style = [p for p in (root / "assets/01-风格锚").glob("*.md")]
     specs = [p for p in (root / "assets/规格单").glob("*.md")]
-    return [p for p in direct + docs + style + specs + [root / "assets/台账.md"] if p.exists()]
+    project_skill = root / CANONICAL_PROJECT_SKILL
+    return [
+        p
+        for p in direct + docs + style + specs + [root / "assets/台账.md", project_skill]
+        if p.exists()
+    ]
 
 
 def active_text_files(root: Path):
@@ -289,6 +302,12 @@ def check_reference_manifest(root: Path, errors: list[str]) -> None:
             errors.append(f"invalid reference entry at index {index}: expected object")
             continue
         label = reference.get("id", f"index {index}")
+        for field in RETIRED_REFERENCE_FIELDS:
+            if field in reference:
+                errors.append(
+                    "retired generation authorization field in "
+                    f"{REFERENCE_MANIFEST}: {field} ({label})"
+                )
         missing = [field for field in REFERENCE_FIELDS if field not in reference]
         for field in missing:
             errors.append(f"missing reference field: {field} ({label})")
@@ -445,6 +464,18 @@ def check_repository(root: Path) -> list[str]:
         if text is None:
             continue
         rel_doc = doc.relative_to(root)
+        for marker in REMOVED_GENERATION_AUTHORIZATION_MARKERS:
+            if marker in text:
+                errors.append(
+                    "retired generation authorization marker in "
+                    f"{rel_doc.as_posix()}: {marker}"
+                )
+        for pattern in GENERATION_REFERENCE_APPROVAL_GATE_RES:
+            for match in pattern.finditer(text):
+                errors.append(
+                    "generation reference approval gate in "
+                    f"{rel_doc.as_posix()}: {match.group(0)}"
+                )
         for term in LEGACY_TERMS:
             found = (
                 re.search(r"寻找碎片(?!\s+PLAY\b)", text) is not None

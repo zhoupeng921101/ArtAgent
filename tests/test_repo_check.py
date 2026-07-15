@@ -37,15 +37,13 @@ REQUIRED_DIRS = (
 )
 TEST_HERO_SPEC_CONTENT = {
     "assets/规格单/首页卡牌模块-规格.md": (
-        "TP-UI-01 TP-UI-02 TP-UI-04 审查证据 "
-        "raw-fullscreen-forbidden 不得直接挂载到生成或编辑请求\n"
+        "TP-UI-01 TP-UI-02 TP-UI-04 生成参考 不复制人物、入口或页面结构\n"
     ),
     "assets/规格单/基础棋盘套件-规格.md": (
-        "TP-UI-07 审查证据 raw-fullscreen-forbidden 不得直接挂载到生成或编辑请求\n"
+        "TP-UI-07 生成参考 不复制道具、图标或棋盘布局\n"
     ),
     "assets/规格单/结算修复面板-规格.md": (
-        "TP-UI-05 TP-UI-06 审查证据 "
-        "raw-fullscreen-forbidden 不得直接挂载到生成或编辑请求\n"
+        "TP-UI-05 TP-UI-06 生成参考 不复制服装、标签或文字\n"
     ),
 }
 
@@ -177,10 +175,9 @@ def write_reference_manifest(root: Path) -> Path:
             "source": "用户提供的本地《时光公主》截图；原始 URL 未登记。",
             "approved_by": "用户",
             "approved_on": "2026-07-15",
-            "approved_use": ["仅限内部 UI 工艺审查。"],
-            "forbidden_use": ["不得再分发或作为生成输入。"],
-            "rights_status": "第三方版权素材；仅限内部美术研究与审查；未取得再分发或作为生成输入的授权。",
-            "generation_input_status": "raw-fullscreen-forbidden",
+            "approved_use": ["可作为内部 UI 工艺生成参考与审查证据。"],
+            "forbidden_use": ["不得直接复制第三方人物、Logo、文字或具体页面结构。"],
+            "rights_status": "第三方版权素材；来源与权利状态仅作记录，不控制是否可作为生成输入。",
         })
     manifest_path = root / "assets/01-风格锚/参考图清单.json"
     manifest_path.write_text(
@@ -898,16 +895,40 @@ class RepoCheckTests(unittest.TestCase):
             errors = check_test_repository(root)
             self.assertTrue(any("missing reference field: rights_status" in e for e in errors))
 
-    def test_raw_fullscreen_marked_for_generation_is_reported(self):
+    def test_reference_manifest_without_generation_authorization_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+
+            manifest = json.loads(
+                (root / "assets/01-风格锚/参考图清单.json").read_text(encoding="utf-8")
+            )
+            self.assertTrue(all(
+                "generation_input_status" not in reference
+                for reference in manifest["references"]
+            ))
+            self.assertEqual(check_test_repository(root), [])
+
+    def test_reference_manifest_rejects_retired_generation_authorization_field(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             make_clean_repo(root)
             manifest_path = root / "assets/01-风格锚/参考图清单.json"
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             manifest["references"][0]["generation_input_status"] = "approved"
-            manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+            manifest_path.write_text(
+                json.dumps(manifest, ensure_ascii=False),
+                encoding="utf-8",
+            )
+
             errors = check_test_repository(root)
-            self.assertTrue(any("fixed reference metadata mismatch: generation_input_status" in e for e in errors))
+
+            self.assertTrue(any(
+                "retired generation authorization field in "
+                "assets/01-风格锚/参考图清单.json: generation_input_status"
+                in error
+                for error in errors
+            ))
 
     def test_synced_file_and_manifest_fingerprint_deviation_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -936,7 +957,6 @@ class RepoCheckTests(unittest.TestCase):
             ("approved_by", ""),
             ("approved_on", "2026-07-14"),
             ("rights_status", None),
-            ("generation_input_status", "approved"),
         )
         for field, value in cases:
             with self.subTest(field=field), tempfile.TemporaryDirectory() as tmp:
@@ -993,25 +1013,91 @@ class RepoCheckTests(unittest.TestCase):
                 for error in errors
             ))
 
-    def test_result_spec_missing_generation_isolation_is_reported(self):
-        markers = ("raw-fullscreen-forbidden", "不得直接挂载到生成或编辑请求")
+    def test_retired_generation_authorization_marker_is_reported_in_active_art_docs(self):
+        markers = (
+            "generation_input_status",
+            "raw-fullscreen-forbidden",
+            "不得直接挂载到生成或编辑请求",
+            "不得作为生成输入",
+            "生成输入隔离",
+            "只能挂自产定稿锚",
+            "无可挂载生成输入",
+            "作为生成输入的授权",
+            "获批局部参考",
+        )
         for marker in markers:
             with self.subTest(marker=marker), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
                 make_clean_repo(root)
-                spec_path = root / "assets/规格单/结算修复面板-规格.md"
-                spec_path.write_text(
-                    TEST_HERO_SPEC_CONTENT["assets/规格单/结算修复面板-规格.md"].replace(marker, ""),
-                    encoding="utf-8",
-                )
+                (root / "docs/prompts.md").write_text(marker + "\n", encoding="utf-8")
 
                 errors = check_test_repository(root)
 
                 self.assertTrue(any(
-                    f"controlled Hero spec requirement missing in assets/规格单/结算修复面板-规格.md: {marker}"
+                    f"retired generation authorization marker in docs/prompts.md: {marker}"
                     in error
                     for error in errors
                 ))
+
+    def test_retired_generation_authorization_marker_is_reported_in_project_skill(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            skill_path = root / ".agents/skills/game-ui-art/SKILL.md"
+            marker = "无可挂载生成输入"
+            skill_path.write_text(
+                skill_path.read_text(encoding="utf-8") + marker + "\n",
+                encoding="utf-8",
+            )
+
+            errors = check_test_repository(root)
+
+            self.assertTrue(any(
+                "retired generation authorization marker in "
+                f".agents/skills/game-ui-art/SKILL.md: {marker}"
+                in error
+                for error in errors
+            ))
+
+    def test_generation_reference_approval_gate_synonyms_are_reported(self):
+        phrases = ("已批准参考图", "获准参考图", "approved references")
+        for phrase in phrases:
+            with self.subTest(phrase=phrase), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                (root / "docs/prompts.md").write_text(phrase + "\n", encoding="utf-8")
+
+                errors = check_test_repository(root)
+
+                self.assertTrue(any(
+                    f"generation reference approval gate in docs/prompts.md: {phrase}"
+                    in error
+                    for error in errors
+                ))
+
+    def test_current_final_art_terms_are_not_generation_approval_gates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            (root / "docs/prompts.md").write_text(
+                "从当前定稿结构稿开始；每次修复从当前定稿原图开始。\n",
+                encoding="utf-8",
+            )
+
+            self.assertEqual([], check_test_repository(root))
+
+    def test_product_approval_followed_by_reference_need_is_not_generation_gate(self):
+        phrases = (
+            "本版产品依据已获批准，视觉参数仍需新参考图、样板实测和外审认证。",
+            "The product direction is approved, references are still needed.",
+        )
+        for phrase in phrases:
+            with self.subTest(phrase=phrase), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                (root / "docs/prompts.md").write_text(phrase + "\n", encoding="utf-8")
+
+                self.assertEqual([], check_test_repository(root))
 
 
 if __name__ == "__main__":
