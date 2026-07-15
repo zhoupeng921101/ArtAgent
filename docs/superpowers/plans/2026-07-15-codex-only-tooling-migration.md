@@ -34,6 +34,8 @@
 - 另一项测试覆盖受检文本的 UTF-8 解码失败，要求返回具体相对路径而不是崩溃。
 - 元数据强化回归先证明旧检查无法拒绝过短／过长短描述、三个未用双引号的 interface 字段，以及仅在其他字段出现 `$game-ui-art` 的无效默认提示词。
 - 独立审查回归先证明旧检查会接受未支持的顶层 metadata 字段，也无法发现活跃树其他路径中的第二个 `game-ui-art/SKILL.md`。
+- 终审回归证明重复 `interface`、`dependencies` 或 `policy` 顶层字段可绕过旧检查，并覆盖大小写变体 `skill.md`／`Skill.Md` 在大小写敏感文件系统上的遗漏。
+- B 关材料回归要求项目技能同时包含精确名称“审查框架”与“四-B 清单”。
 
 ### 3. 最小检查器实现
 
@@ -42,10 +44,10 @@
 - 三个历史运行时标记在代码和测试中都通过分段字符串构造，避免当前树自我命中。
 - 旧适配目录、活跃文本历史标记、技能内容和 UI 元数据都产生确定性错误。
 - 所有受检文本按 UTF-8 读取；解码错误会报告具体相对路径。
-- 元数据校验器不依赖 PyYAML；它只从 `interface:` 区段读取 `display_name`、`short_description` 与 `default_prompt` 三个双引号单行字符串。
+- 元数据校验器不依赖 PyYAML；它先统计规范化顶层字段，拒绝任何重复的允许字段并要求 `interface` 恰好出现一次，再从唯一 `interface:` 区段读取 `display_name`、`short_description` 与 `default_prompt` 三个双引号单行字符串。
 - `short_description` 按 Python 字符数计算必须为 25–64；`default_prompt` 必须在该字段内包含 `$game-ui-art`。
 - `agents/openai.yaml` 的顶层字段逐行校验，只允许 `interface`、`dependencies` 和 `policy`；未支持字段错误同时指出字段名与元数据相对路径，不误伤缩进的 interface 字段。
-- `project_skill_entries(root: Path)` 使用 `casefold()` 识别当前活跃树中所有 `game-ui-art/SKILL.md` 父目录大小写变体，排除 `.git`、`.worktrees`、`.superpowers` 与 `__pycache__`；只有大小写与路径均精确匹配 `.agents/skills/game-ui-art/SKILL.md` 的入口合法。
+- `project_skill_entries(root: Path)` 枚举当前活跃树全部文件，使用 `casefold()` 同时识别 `skill.md` 文件名与 `game-ui-art` 父目录名的大小写变体，排除 `.git`、`.worktrees`、`.superpowers` 与 `__pycache__`；只有大小写与路径均精确匹配 `.agents/skills/game-ui-art/SKILL.md` 的入口合法。
 
 ### 4. 当前树收敛
 
@@ -56,6 +58,7 @@
   - `short_description`：“制作、迭代并评审塔罗方块手游 UI、塔罗牌面与方块美术”，Python 字符数为 27。
   - `default_prompt`：“使用 `$game-ui-art` 为塔罗方块项目制作或评审符合风格圣经的手游 UI 美术。”
 - 设计规格和本记录使用中性当前态语言，不在活跃树保留历史全名。
+- 项目技能的 B 关材料固定写为“候选图、风格圣经、资产规格单、技法库、审查框架与四-B 清单”。
 
 ### 5. 验证契约
 
@@ -64,7 +67,7 @@
 1. `python -m unittest tests.test_repo_check -v` 零失败。
 2. `python scripts/repo_check.py` 通过。
 3. `python scripts/gate_check.py --selftest` 通过。
-4. `git diff --check` 通过。
+4. `git diff --check 777f09ec6f35d19b48f9828dd3dab38b292e0d44..HEAD` 通过。
 5. 当前树对三个分段历史标记的大小写不敏感搜索零命中。
 6. `git ls-files -- 'assets/时光公主'` 输出为空。
 7. Git 状态只包含本次计划内文件，不包含产品、视觉、资产规格、图片或参考清单变更。

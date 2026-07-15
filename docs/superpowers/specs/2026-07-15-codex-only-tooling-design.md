@@ -1,6 +1,6 @@
 # Codex 单一环境当前态设计
 
-日期：2026-07-15  
+日期：2026-07-15
 状态：已实施
 
 ## 1. 当前目标
@@ -10,7 +10,7 @@
 ## 2. 唯一入口与事实源
 
 - 项目技能唯一入口：`.agents/skills/game-ui-art/SKILL.md`。
-- 唯一性通过枚举当前活跃树中所有 `game-ui-art/SKILL.md` 确定，技能父目录名按大小写不敏感方式识别，不依赖某个旧目录名。
+- 唯一性通过枚举当前活跃树中所有文件确定；文件名按 `skill.md`、技能父目录名按 `game-ui-art` 分别做大小写不敏感识别，不依赖操作系统 glob 的大小写语义。
 - 规范入口只接受精确拼写 `.agents/skills/game-ui-art/SKILL.md`；任何路径或大小写变体均是重复入口。
 - 界面元数据：`.agents/skills/game-ui-art/agents/openai.yaml`。
 - 项目规则继续由 `AGENTS.md`、`docs/产品定义.md`、`docs/art-direction.md`、`docs/prompts.md`、`docs/review-framework.md`、`docs/技法库.md` 与 `docs/视觉元素库.md` 提供。
@@ -29,9 +29,10 @@
 
 - Codex 技能与界面元数据文件必须存在。
 - 项目技能必须明确命名 Codex 与 gpt-image-2。
-- 界面元数据顶层只允许 `interface`、`dependencies` 与 `policy`；任何未支持顶层字段都必须报告字段名与相对路径。
-- `interface` 必须以双引号单行字符串提供展示名、25–64 字符的短描述与包含 `$game-ui-art` 的默认提示词。
+- 界面元数据顶层只允许 `interface`、`dependencies` 与 `policy`，三者均不得重复；重复或未支持字段都必须报告字段名与相对路径。
+- `interface` 必须恰好出现一次，并以双引号单行字符串提供展示名、25–64 字符的短描述与包含 `$game-ui-art` 的默认提示词。
 - 当前活跃树中除规范入口外的任何 `game-ui-art/SKILL.md` 都是重复项目技能入口。
+- 项目技能必须以精确材料名列出 B 关的“审查框架”与“四-B 清单”。
 - 旧适配目录存在即失败。
 - 活跃 Markdown、Python、JSON、YAML 与 HTML 文本中出现三个分段构造的历史运行时标记即失败。
 - 扫描排除 `.git`、`.worktrees`、`.superpowers` 与 `__pycache__`，不读取历史对象、执行证据或运行时缓存。
@@ -41,7 +42,7 @@
 
 - 五个聚焦回归测试先证明缺失 Codex-only 检查时的 RED，再验证最小实现的 GREEN。
 - 额外回归测试证明非 UTF-8 活跃文本会被确定性报告。
-- 仓库验收要求单元测试、`repo_check.py`、`gate_check.py --selftest` 与 `git diff --check` 全部通过。
+- 仓库验收要求单元测试、`repo_check.py`、`gate_check.py --selftest` 与 `git diff --check 777f09ec6f35d19b48f9828dd3dab38b292e0d44..HEAD` 全部通过。
 - 当前树对三个历史标记的大小写不敏感搜索必须零命中。
 
 ## 6. 范围边界

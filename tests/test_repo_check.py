@@ -81,7 +81,8 @@ def make_clean_repo(root: Path) -> None:
     skill.write_text(
         "---\nname: game-ui-art\n"
         "description: Use when producing project game art.\n---\n"
-        "Use Codex with gpt-image-2.\n",
+        "Use Codex with gpt-image-2.\n"
+        "B 关材料包含审查框架与四-B 清单。\n",
         encoding="utf-8",
     )
     metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
@@ -262,6 +263,47 @@ class RepoCheckTests(unittest.TestCase):
                 for error in errors
             ))
 
+    def test_project_skill_filename_casing_variants_are_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            duplicate_paths = (
+                Path("vendor/game-ui-art/skill.md"),
+                Path("tools/game-ui-art/Skill.Md"),
+            )
+            for relative in duplicate_paths:
+                duplicate = root / relative
+                duplicate.parent.mkdir(parents=True, exist_ok=True)
+                duplicate.write_text(
+                    "---\nname: game-ui-art\ndescription: duplicate\n---\n",
+                    encoding="utf-8",
+                )
+
+            original_rglob = Path.rglob
+
+            def case_sensitive_rglob(path, pattern):
+                matches = original_rglob(path, pattern)
+                if pattern == "SKILL.md":
+                    return (match for match in matches if match.name == pattern)
+                return matches
+
+            with patch.object(
+                Path,
+                "rglob",
+                autospec=True,
+                side_effect=case_sensitive_rglob,
+            ):
+                errors = check_repository(root)
+
+            for relative in duplicate_paths:
+                with self.subTest(path=relative):
+                    expected_path = str(relative)
+                    self.assertTrue(any(
+                        "duplicate project skill entry" in error
+                        and expected_path in error
+                        for error in errors
+                    ))
+
     def test_project_skill_entries_in_exact_skip_directories_are_ignored(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -307,6 +349,28 @@ class RepoCheckTests(unittest.TestCase):
             skill.write_text("---\nname: game-ui-art\ndescription: clean\n---\n", encoding="utf-8")
             errors = check_repository(root)
             self.assertTrue(any("Codex project skill" in e for e in errors))
+
+    def test_project_skill_requires_exact_b_gate_material_names(self):
+        materials = ("审查框架", "四-B 清单")
+        for missing_material in materials:
+            with self.subTest(material=missing_material), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                skill = root / ".agents/skills/game-ui-art/SKILL.md"
+                skill.write_text(
+                    skill.read_text(encoding="utf-8").replace(missing_material, "替代名称"),
+                    encoding="utf-8",
+                )
+
+                errors = check_repository(root)
+
+                expected_path = str(Path(".agents/skills/game-ui-art/SKILL.md"))
+                self.assertTrue(any(
+                    "Codex project skill B gate material missing" in error
+                    and missing_material in error
+                    and expected_path in error
+                    for error in errors
+                ))
 
     def test_project_skill_ui_metadata_is_required(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -358,6 +422,52 @@ class RepoCheckTests(unittest.TestCase):
                 and expected_path in error
                 for error in errors
             ))
+
+    def test_project_skill_metadata_rejects_duplicate_interface_blocks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            metadata.write_text(
+                metadata.read_text(encoding="utf-8")
+                + "interface:\n"
+                + "  display_name: unquoted\n"
+                + "  illegal_field: \"ignored before duplicate detection\"\n",
+                encoding="utf-8",
+            )
+
+            errors = check_repository(root)
+
+            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
+            self.assertTrue(any(
+                "duplicate Codex skill metadata top-level field" in error
+                and "interface" in error
+                and expected_path in error
+                for error in errors
+            ))
+
+    def test_project_skill_metadata_rejects_other_duplicate_allowed_top_level_fields(self):
+        for field in ("dependencies", "policy"):
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                make_clean_repo(root)
+                metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+                metadata.write_text(
+                    metadata.read_text(encoding="utf-8")
+                    + f"{field}:\n  first: \"value\"\n"
+                    + f"{field}:\n  second: \"value\"\n",
+                    encoding="utf-8",
+                )
+
+                errors = check_repository(root)
+
+                expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
+                self.assertTrue(any(
+                    "duplicate Codex skill metadata top-level field" in error
+                    and field in error
+                    and expected_path in error
+                    for error in errors
+                ))
 
     def test_project_skill_metadata_allows_yaml_document_markers(self):
         with tempfile.TemporaryDirectory() as tmp:

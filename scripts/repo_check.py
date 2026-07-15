@@ -50,6 +50,7 @@ TEXT_SUFFIXES = {".md", ".py", ".json", ".yaml", ".yml", ".html"}
 SKIP_SCAN_DIRS = {".git", ".worktrees", ".superpowers", "__pycache__"}
 SKILL_INTERFACE_FIELDS = ("display_name", "short_description", "default_prompt")
 ALLOWED_SKILL_METADATA_TOP_LEVEL_FIELDS = {"interface", "dependencies", "policy"}
+REQUIRED_SKILL_B_GATE_MATERIALS = ("审查框架", "四-B 清单")
 CANONICAL_PROJECT_SKILL = Path(".agents/skills/game-ui-art/SKILL.md")
 REQUIRED_IGNORES = ("assets/时光公主/", "*.rar", ".superpowers/brainstorm/")
 CALIBRATED_FIELDS = (
@@ -179,8 +180,12 @@ def active_text_files(root: Path):
 
 
 def project_skill_entries(root: Path):
-    for path in root.rglob("SKILL.md"):
-        if not path.is_file() or path.parent.name.casefold() != "game-ui-art":
+    for path in root.rglob("*"):
+        if (
+            not path.is_file()
+            or path.name.casefold() != "skill.md"
+            or path.parent.name.casefold() != "game-ui-art"
+        ):
             continue
         relative = path.relative_to(root)
         if any(part in SKIP_SCAN_DIRS for part in relative.parts):
@@ -258,9 +263,12 @@ def parse_skill_metadata_top_level_key(line: str) -> str | None:
 
 def skill_metadata_top_level_issues(
     text: str,
-) -> tuple[list[str], list[tuple[int, str]]]:
+) -> tuple[list[str], list[tuple[int, str]], dict[str, int]]:
     unsupported: list[str] = []
     malformed: list[tuple[int, str]] = []
+    field_counts = {
+        field: 0 for field in ALLOWED_SKILL_METADATA_TOP_LEVEL_FIELDS
+    }
     for line_number, line in enumerate(text.splitlines(), start=1):
         if (
             not line.strip()
@@ -278,7 +286,9 @@ def skill_metadata_top_level_issues(
             and field not in unsupported
         ):
             unsupported.append(field)
-    return unsupported, malformed
+        elif field in field_counts:
+            field_counts[field] += 1
+    return unsupported, malformed, field_counts
 
 
 def png_dimensions(path: Path) -> tuple[int, int]:
@@ -442,18 +452,25 @@ def check_repository(root: Path) -> list[str]:
     skill_path = root / ".agents/skills/game-ui-art/SKILL.md"
     if skill_path.exists():
         skill_text = read_utf8_text(skill_path, root, errors)
-        if skill_text is not None and (
-            "Codex" not in skill_text or "gpt-image-2" not in skill_text
-        ):
-            errors.append("Codex project skill must name Codex and gpt-image-2")
+        if skill_text is not None:
+            if "Codex" not in skill_text or "gpt-image-2" not in skill_text:
+                errors.append("Codex project skill must name Codex and gpt-image-2")
+            for material in REQUIRED_SKILL_B_GATE_MATERIALS:
+                if material not in skill_text:
+                    errors.append(
+                        "Codex project skill B gate material missing "
+                        f"in {skill_path.relative_to(root)}: {material}"
+                    )
 
     metadata_path = root / ".agents/skills/game-ui-art/agents/openai.yaml"
     if metadata_path.exists():
         metadata_text = read_utf8_text(metadata_path, root, errors)
         if metadata_text is not None:
-            unsupported_fields, malformed_lines = skill_metadata_top_level_issues(
-                metadata_text
-            )
+            (
+                unsupported_fields,
+                malformed_lines,
+                top_level_field_counts,
+            ) = skill_metadata_top_level_issues(metadata_text)
             for field in unsupported_fields:
                 errors.append(
                     "unsupported Codex skill metadata field "
@@ -464,17 +481,30 @@ def check_repository(root: Path) -> list[str]:
                     "invalid Codex skill metadata top-level structure "
                     f"in {metadata_path.relative_to(root)} at line {line_number}: {line}"
                 )
-            metadata = parse_skill_interface_metadata(metadata_text)
-            if metadata is None:
-                errors.append("Codex project skill metadata is incomplete or invalid")
-            elif not 25 <= len(metadata["short_description"]) <= 64:
+            for field, count in top_level_field_counts.items():
+                if count > 1:
+                    errors.append(
+                        "duplicate Codex skill metadata top-level field "
+                        f"in {metadata_path.relative_to(root)}: {field}"
+                    )
+            interface_count = top_level_field_counts["interface"]
+            if interface_count != 1:
                 errors.append(
-                    "Codex project skill metadata short_description must be 25-64 characters"
+                    "Codex skill metadata top-level field must appear exactly once "
+                    f"in {metadata_path.relative_to(root)}: interface"
                 )
-            elif "$game-ui-art" not in metadata["default_prompt"]:
-                errors.append(
-                    "Codex project skill metadata default_prompt must contain $game-ui-art"
-                )
+            else:
+                metadata = parse_skill_interface_metadata(metadata_text)
+                if metadata is None:
+                    errors.append("Codex project skill metadata is incomplete or invalid")
+                elif not 25 <= len(metadata["short_description"]) <= 64:
+                    errors.append(
+                        "Codex project skill metadata short_description must be 25-64 characters"
+                    )
+                elif "$game-ui-art" not in metadata["default_prompt"]:
+                    errors.append(
+                        "Codex project skill metadata default_prompt must contain $game-ui-art"
+                    )
 
     for doc in active_markdown(root):
         text = read_utf8_text(doc, root, errors)
