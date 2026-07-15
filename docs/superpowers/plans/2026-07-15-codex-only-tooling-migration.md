@@ -33,6 +33,7 @@
 - 五项测试在产品实现前全部因缺失目标行为失败。
 - 另一项测试覆盖受检文本的 UTF-8 解码失败，要求返回具体相对路径而不是崩溃。
 - 元数据强化回归先证明旧检查无法拒绝过短／过长短描述、三个未用双引号的 interface 字段，以及仅在其他字段出现 `$game-ui-art` 的无效默认提示词。
+- 独立审查回归先证明旧检查会接受未支持的顶层 metadata 字段，也无法发现活跃树其他路径中的第二个 `game-ui-art/SKILL.md`。
 
 ### 3. 最小检查器实现
 
@@ -43,6 +44,8 @@
 - 所有受检文本按 UTF-8 读取；解码错误会报告具体相对路径。
 - 元数据校验器不依赖 PyYAML；它只从 `interface:` 区段读取 `display_name`、`short_description` 与 `default_prompt` 三个双引号单行字符串。
 - `short_description` 按 Python 字符数计算必须为 25–64；`default_prompt` 必须在该字段内包含 `$game-ui-art`。
+- `agents/openai.yaml` 的顶层字段逐行校验，只允许 `interface`、`dependencies` 和 `policy`；未支持字段错误同时指出字段名与元数据相对路径，不误伤缩进的 interface 字段。
+- `project_skill_entries(root: Path)` 枚举当前活跃树中所有 `game-ui-art/SKILL.md`，排除 `.git`、`.worktrees`、`.superpowers` 与 `__pycache__`；只有 `.agents/skills/game-ui-art/SKILL.md` 是规范入口。
 
 ### 4. 当前树收敛
 

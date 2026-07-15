@@ -10,6 +10,7 @@
 ## 2. 唯一入口与事实源
 
 - 项目技能唯一入口：`.agents/skills/game-ui-art/SKILL.md`。
+- 唯一性通过枚举当前活跃树中所有 `game-ui-art/SKILL.md` 确定，不依赖某个旧目录名。
 - 界面元数据：`.agents/skills/game-ui-art/agents/openai.yaml`。
 - 项目规则继续由 `AGENTS.md`、`docs/产品定义.md`、`docs/art-direction.md`、`docs/prompts.md`、`docs/review-framework.md`、`docs/技法库.md` 与 `docs/视觉元素库.md` 提供。
 - `.agents` 技能只负责把 Codex 能力接入上述事实源，不复制第二套产品或视觉规则。
@@ -27,7 +28,9 @@
 
 - Codex 技能与界面元数据文件必须存在。
 - 项目技能必须明确命名 Codex 与 gpt-image-2。
-- 界面元数据必须包含展示名、短描述、默认提示词和 `$game-ui-art`。
+- 界面元数据顶层只允许 `interface`、`dependencies` 与 `policy`；任何未支持顶层字段都必须报告字段名与相对路径。
+- `interface` 必须以双引号单行字符串提供展示名、25–64 字符的短描述与包含 `$game-ui-art` 的默认提示词。
+- 当前活跃树中除规范入口外的任何 `game-ui-art/SKILL.md` 都是重复项目技能入口。
 - 旧适配目录存在即失败。
 - 活跃 Markdown、Python、JSON、YAML 与 HTML 文本中出现三个分段构造的历史运行时标记即失败。
 - 扫描排除 `.git`、`.worktrees`、`.superpowers` 与 `__pycache__`，不读取历史对象、执行证据或运行时缓存。

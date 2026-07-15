@@ -49,6 +49,8 @@ LEGACY_ASSISTANT_MARKERS = (
 TEXT_SUFFIXES = {".md", ".py", ".json", ".yaml", ".yml", ".html"}
 SKIP_SCAN_DIRS = {".git", ".worktrees", ".superpowers", "__pycache__"}
 SKILL_INTERFACE_FIELDS = ("display_name", "short_description", "default_prompt")
+ALLOWED_SKILL_METADATA_TOP_LEVEL_FIELDS = {"interface", "dependencies", "policy"}
+CANONICAL_PROJECT_SKILL = Path(".agents/skills/game-ui-art/SKILL.md")
 REQUIRED_IGNORES = ("assets/时光公主/", "*.rar", ".superpowers/brainstorm/")
 CALIBRATED_FIELDS = (
     "palette",
@@ -176,6 +178,16 @@ def active_text_files(root: Path):
         yield path
 
 
+def project_skill_entries(root: Path):
+    for path in root.rglob("SKILL.md"):
+        if not path.is_file() or path.parent.name != "game-ui-art":
+            continue
+        relative = path.relative_to(root)
+        if any(part in SKIP_SCAN_DIRS for part in relative.parts):
+            continue
+        yield path
+
+
 def read_utf8_text(path: Path, root: Path, errors: list[str]) -> str | None:
     try:
         return path.read_text(encoding="utf-8")
@@ -220,6 +232,23 @@ def parse_skill_interface_metadata(text: str) -> dict[str, str] | None:
     if set(values) != set(SKILL_INTERFACE_FIELDS):
         return None
     return values
+
+
+def unsupported_skill_metadata_fields(text: str) -> list[str]:
+    unsupported: list[str] = []
+    for line in text.splitlines():
+        if not line or line[0].isspace() or line.lstrip().startswith("#"):
+            continue
+        match = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_-]*):(?:\s.*)?", line)
+        if match is None:
+            continue
+        field = match.group(1)
+        if (
+            field not in ALLOWED_SKILL_METADATA_TOP_LEVEL_FIELDS
+            and field not in unsupported
+        ):
+            unsupported.append(field)
+    return unsupported
 
 
 def png_dimensions(path: Path) -> tuple[int, int]:
@@ -365,6 +394,11 @@ def check_repository(root: Path) -> list[str]:
     if legacy_dir.exists():
         errors.append(f"legacy assistant directory present: {legacy_dir.name}")
 
+    for skill_entry in project_skill_entries(root):
+        relative = skill_entry.relative_to(root)
+        if relative != CANONICAL_PROJECT_SKILL:
+            errors.append(f"duplicate project skill entry: {relative}")
+
     for source in active_text_files(root):
         text = read_utf8_text(source, root, errors)
         if text is None:
@@ -387,6 +421,11 @@ def check_repository(root: Path) -> list[str]:
     if metadata_path.exists():
         metadata_text = read_utf8_text(metadata_path, root, errors)
         if metadata_text is not None:
+            for field in unsupported_skill_metadata_fields(metadata_text):
+                errors.append(
+                    "unsupported Codex skill metadata field "
+                    f"in {metadata_path.relative_to(root)}: {field}"
+                )
             metadata = parse_skill_interface_metadata(metadata_text)
             if metadata is None:
                 errors.append("Codex project skill metadata is incomplete or invalid")

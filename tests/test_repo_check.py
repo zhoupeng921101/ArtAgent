@@ -217,6 +217,23 @@ class RepoCheckTests(unittest.TestCase):
             errors = check_repository(root)
             self.assertTrue(any("legacy assistant directory" in e for e in errors))
 
+    def test_duplicate_project_skill_entry_is_reported_anywhere_in_active_tree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            duplicate = root / "vendor/game-ui-art/SKILL.md"
+            duplicate.parent.mkdir(parents=True, exist_ok=True)
+            duplicate.write_text(
+                "---\nname: game-ui-art\ndescription: duplicate\n---\n",
+                encoding="utf-8",
+            )
+            errors = check_repository(root)
+            expected_path = str(Path("vendor/game-ui-art/SKILL.md"))
+            self.assertTrue(any(
+                "duplicate project skill entry" in error and expected_path in error
+                for error in errors
+            ))
+
     def test_legacy_agent_marker_in_source_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -252,6 +269,24 @@ class RepoCheckTests(unittest.TestCase):
             metadata.write_text("interface: {}\n", encoding="utf-8")
             errors = check_repository(root)
             self.assertTrue(any("Codex project skill metadata" in e for e in errors))
+
+    def test_project_skill_metadata_rejects_unsupported_top_level_field(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_clean_repo(root)
+            metadata = root / ".agents/skills/game-ui-art/agents/openai.yaml"
+            metadata.write_text(
+                metadata.read_text(encoding="utf-8") + 'model: "anything"\n',
+                encoding="utf-8",
+            )
+            errors = check_repository(root)
+            expected_path = str(Path(".agents/skills/game-ui-art/agents/openai.yaml"))
+            self.assertTrue(any(
+                "unsupported Codex skill metadata field" in error
+                and "model" in error
+                and expected_path in error
+                for error in errors
+            ))
 
     def test_project_skill_metadata_rejects_short_description_under_25_characters(self):
         with tempfile.TemporaryDirectory() as tmp:
