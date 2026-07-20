@@ -1,0 +1,43 @@
+[
+  {
+    "file": "基础棋盘套件-候选-v1-c1.png",
+    "passed": true,
+    "items": [
+      {
+        "status": "PASS",
+        "check": "格式",
+        "detail": "PNG"
+      },
+      {
+        "status": "PASS",
+        "check": "分辨率",
+        "detail": "1254x1254（最短边下限 1024）"
+      },
+      {
+        "status": "PASS",
+        "check": "命名",
+        "detail": "基础棋盘套件-候选-v1-c1"
+      },
+      {
+        "status": "SKIP",
+        "check": "色板 ΔE00",
+        "detail": "圣经未配置 palette"
+      },
+      {
+        "status": "PASS",
+        "check": "禁用色",
+        "detail": "零出现"
+      },
+      {
+        "status": "PASS",
+        "check": "灰度层级",
+        "detail": "P90-P10 = 157（下限 30）"
+      },
+      {
+        "status": "INFO",
+        "check": "视觉密度",
+        "detail": "16.0（无锚点，仅记录；hero assets 定稿后写入圣经参数）"
+      }
+    ]
+  }
+]
