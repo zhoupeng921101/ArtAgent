@@ -91,6 +91,58 @@
       "approved_use": ["五色方块表面的圆润体积、单一高光、柔和边缘与缩小轮廓生成参考与审查证据。"],
       "forbidden_use": ["不得作为一般小物件、道具、图标、棋盘布局、背包格或页面结构证据。"],
       "rights_status": "第三方版权素材；来源与权利状态仅作记录，不控制是否可作为生成输入。"
+    },
+    {
+      "id": "FOOL-RWS-01",
+      "path": "assets/00-参考图/画风/RWS-愚者-符号参考.png",
+      "sha256": "44ed1818e9bc29b42e01c8fb4aaa463e1f059bcf02df2576eea0a377a0da8d9a",
+      "width": 1144,
+      "height": 1919,
+      "source": "https://commons.wikimedia.org/wiki/File:RWS_Tarot_00_Fool.jpg",
+      "approved_by": "用户",
+      "approved_on": "2026-07-15",
+      "approved_use": ["愚者牌的旅人、白玫瑰、小犬、包袱、悬崖、远山与柔光叙事关系。"],
+      "forbidden_use": ["不得复制原人物造型、服装花纹或完整构图；不得挂入 T1 线稿请求。"],
+      "rights_status": "公共领域；Wikimedia Commons 来源页已登记。"
+    },
+    {
+      "id": "FOOL-JWS-01",
+      "path": "assets/00-参考图/画风/Jessie-We-Give-Thee-Thanks-绘本参考.png",
+      "sha256": "52a00f5091c5e288a6f68da3c7e6ef0fd2c13e26c229baef8f202b6f01e594af",
+      "width": 1008,
+      "height": 1069,
+      "source": "https://commons.wikimedia.org/wiki/File:We_Give_Thee_Thanks_by_Jessie_Willcox_Smith.jpg",
+      "approved_by": "用户",
+      "approved_on": "2026-07-15",
+      "approved_use": ["T2/T6 上色阶段的柔和块面、成熟亲近人物表达、暖光与安静区。"],
+      "forbidden_use": ["不得复制原人物身份或完整构图；不得挂入 T1 线稿请求。"],
+      "rights_status": "公共领域；Wikimedia Commons 来源页已登记。"
+    },
+    {
+      "id": "FOOL-COMP-01",
+      "path": "assets/00-参考图/画风/愚者-迎光停步-构图导引-v1.png",
+      "sha256": "84d9b13946e56a69bd27545dd3d7cec6cbcd3f66714f1b0f2011f3be229bda99",
+      "width": 1024,
+      "height": 1536,
+      "source": "项目自有构图导引；依据用户在 2026-07-15 选择的迎光停步方案绘制。",
+      "approved_by": "用户",
+      "approved_on": "2026-07-15",
+      "approved_use": ["T1 愚者线稿的站位、12% 牌名区、5% 安全边距、迎光动线与星晶避让空间。"],
+      "forbidden_use": ["不得视为候选牌面、成品线稿或上色风格参考。"],
+      "rights_status": "项目自有生产导引。"
+    },
+    {
+      "id": "FOOL-COMP-02",
+      "path": "assets/00-参考图/画风/愚者-迎光停步-结构导引-v2.png",
+      "sha256": "ddbe9ab92a90d54712c2a8d35faea31b22bd1ca560d51796f75ddcc593bc91cf",
+      "width": 1024,
+      "height": 1536,
+      "source": "项目自有结构导引；依据用户在 2026-07-16 批准的愚者结构导引 v2 绘制。",
+      "approved_by": "用户",
+      "approved_on": "2026-07-16",
+      "approved_use": ["T1 愚者线稿的唯一阻塞性结构挂载，用于人物尺度、落位、标题安全区与构图层级。"],
+      "forbidden_use": ["不得视为成品美术、成品线稿或上色风格参考。"],
+      "rights_status": "项目自有生产导引。"
     }
   ]
 }
